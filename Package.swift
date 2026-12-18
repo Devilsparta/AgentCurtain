@@ -7,12 +7,12 @@ let package = Package(
     products: [
         .library(name: "AgentCurtainCore", targets: ["AgentCurtainCore"]),
         .executable(name: "agent-curtain", targets: ["agent-curtain"]),
-        .executable(name: "AgentCurtainGuardian", targets: ["AgentCurtainGuardian"])
+        .executable(name: "AgentCurtain", targets: ["AgentCurtainApp"])
     ],
     targets: [
         .target(name: "AgentCurtainCore"),
         .executableTarget(name: "agent-curtain", dependencies: ["AgentCurtainCore"]),
-        .executableTarget(name: "AgentCurtainGuardian", dependencies: ["AgentCurtainCore"]),
+        .executableTarget(name: "AgentCurtainApp", dependencies: ["AgentCurtainCore"]),
         .testTarget(name: "AgentCurtainTests", dependencies: ["AgentCurtainCore"])
     ]
 )

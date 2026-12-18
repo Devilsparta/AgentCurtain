@@ -1,0 +1,133 @@
+import AgentCurtainCore
+import AppKit
+
+final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
+  private let displays = Displays()
+  private let registry = CarbonShortcuts()
+  private lazy var shortcuts = HotkeyManager(store: FileConfig(), registry: registry)
+  private lazy var curtain = CurtainController(
+    display: displays, session: LiveSessionDetector(), hotkeys: shortcuts)
+  private lazy var item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+  private var server: DaemonServer?
+  private var timer: Timer?
+  private var chinese: Bool { Locale.preferredLanguages.first?.hasPrefix("zh") == true }
+  private func tr(_ en: String, _ zh: String) -> String { chinese ? zh : en }
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    do {
+      server = try DaemonServer(
+        handler: { [weak self] request in
+          DispatchQueue.main.sync {
+            guard let self else { return Reply(error: unavailable) }
+            let reply = self.curtain.handle(request)
+            self.update()
+            return reply
+          }
+        },
+        afterReply: { [weak self] in
+          DispatchQueue.main.async {
+            if let self, self.curtain.stopping { NSApp.terminate(nil) }
+          }
+        })
+    } catch {
+      let failure = CurtainError.wrap(error)
+      if failure.code != "busy" { alert(failure.message) }
+      NSApp.terminate(nil)
+      return
+    }
+    displays.dismiss = { [weak self] in self?.perform(.hide) }
+    registry.toggle = { [weak self] in self?.toggle() }
+    shortcuts.start()
+    let menu = NSMenu()
+    menu.delegate = self
+    item.menu = menu
+    update()
+  }
+
+  private func update() {
+    let visible = curtain.mode != .hidden
+    let symbol = visible ? "rectangle.inset.filled" : "rectangle.on.rectangle"
+    item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "AgentCurtain")
+    item.button?.toolTip = "AgentCurtain"
+    if visible, timer == nil {
+      let tick = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+        guard let self else { return }
+        self.curtain.tick()
+        if self.curtain.mode == .hidden { self.update() }
+      }
+      RunLoop.main.add(tick, forMode: .common)
+      timer = tick
+    } else if !visible {
+      timer?.invalidate()
+      timer = nil
+    }
+  }
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    menu.removeAllItems()
+    func add(_ label: String, _ action: Selector) -> NSMenuItem {
+      let entry = NSMenuItem(title: label, action: action, keyEquivalent: "")
+      entry.target = self
+      menu.addItem(entry)
+      return entry
+    }
+    let title =
+      curtain.mode == .hidden ? tr("Show curtain", "显示隐私遮罩") : tr("Dismiss curtain", "收起遮罩")
+    _ = add(title + (shortcuts.status.registered ? "     ⌃⌥⌘L" : ""), #selector(toggle))
+    _ = add(tr("Preview for 4 seconds", "预览 4 秒"), #selector(preview))
+    menu.addItem(.separator())
+    let shortcut = add(tr("Enable app shortcuts", "启用应用快捷键"), #selector(changeShortcut))
+    shortcut.state = shortcuts.status.registered ? .on : .off
+    _ = add(tr("Diagnostics…", "状态诊断…"), #selector(diagnose))
+    menu.addItem(.separator())
+    _ = add(tr("Quit AgentCurtain", "退出 AgentCurtain"), #selector(quit))
+  }
+
+  private func perform(_ action: Request.Action) {
+    let reply = curtain.handle(Request(action))
+    update()
+    if let error = reply.error { alert(error.message) }
+  }
+  @objc private func toggle() { perform(curtain.mode == .hidden ? .show : .hide) }
+  @objc private func preview() { perform(.preview) }
+  @objc private func changeShortcut() {
+    perform(shortcuts.status.registered ? .restoreHotkey : .enableHotkey)
+  }
+  @objc private func quit() { NSApp.terminate(nil) }
+  @objc private func diagnose() {
+    let status = shortcuts.status
+    let keys =
+      status.issue
+      ?? (status.registered ? status.configured.joined(separator: "  ") : tr("Off", "已停用"))
+    alert(
+      [
+        tr("Session", "会话") + "  " + LiveSessionDetector().current().rawValue,
+        tr("Shortcut", "快捷键") + "  " + keys,
+        tr("Visual privacy only. Control-Command-Q locks macOS.", "遮罩仅用于防窥。按 ⌃⌘Q 可锁定 macOS。"),
+      ].joined(separator: "\n"))
+  }
+  private func alert(_ text: String) {
+    curtain.dismiss()
+    update()
+    let panel = NSAlert()
+    panel.messageText = "AgentCurtain"
+    panel.informativeText = text
+    NSApp.activate()
+    panel.runModal()
+  }
+  func applicationDidChangeScreenParameters(_ notification: Notification) {
+    do { try curtain.refreshDisplays() } catch { alert(CurtainError.wrap(error).message) }
+  }
+  func applicationWillTerminate(_ notification: Notification) {
+    curtain.dismiss()
+    shortcuts.unregister()
+    server = nil
+    timer?.invalidate()
+  }
+}
+
+let app = NSApplication.shared
+let delegate = MenuApp()
+app.setActivationPolicy(.accessory)
+app.delegate = delegate
+app.run()

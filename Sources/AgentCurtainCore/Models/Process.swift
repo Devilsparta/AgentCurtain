@@ -45,19 +45,6 @@ public func exitCode(_ child: Process) -> Int32 {
   child.terminationReason == .exit ? child.terminationStatus : 128 + child.terminationStatus
 }
 
-public func runPassthrough(_ args: Arguments, detector: SessionDetecting, output: FileHandle? = nil)
-  throws -> Int32
-{
-  guard try ExecutionGate(detector).mode(shield: args.shield) == .passthrough else {
-    throw CurtainError("shield_required", "Protected commands must run under Guardian.")
-  }
-  if !args.json && output == nil { try replaceProcess(args.child) }
-  let child = try makeChild(args.child, output: output ?? .standardError)
-  try child.run()
-  child.waitUntilExit()
-  return exitCode(child)
-}
-
 public func printResult<T: Encodable>(_ data: T, args: Arguments) throws {
   let bytes =
     try args.json ? encode(Envelope(args.command, data: data)) : encode(data, pretty: true)

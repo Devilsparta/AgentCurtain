@@ -1,50 +1,14 @@
 import Darwin
 import Foundation
 
-public struct Request: Codable {
-  public enum Action: String, Codable { case status, renew, stop }
-  public let action: Action
-  public let id: UUID?
-  public let ttl: Int?
-  public init(_ action: Action, id: UUID? = nil, ttl: Int? = nil) {
-    self.action = action
-    self.id = id
-    self.ttl = ttl
-  }
-}
-
-public struct Reply: Codable {
-  public let active: Bool
-  public let lease: Lease?
-  public let error: CurtainError?
-  public init(_ lease: Lease? = nil, error: CurtainError? = nil) {
-    active = lease != nil
-    self.lease = lease
-    self.error = error
-  }
-}
-
-extension BrokerEngine {
-  public func handle(_ request: Request) -> Reply {
-    do {
-      switch request.action {
-      // Diagnostics must never cause a transition, even at the deadline.
-      case .status: return Reply(remaining > 0 ? lease : nil)
-      case .stop: try stop(id: request.id)
-      case .renew:
-        guard let id = request.id, let ttl = request.ttl else { throw Self.missing }
-        try renew(id: id, seconds: ttl)
-      }
-      return Reply(lease)
-    } catch { return Reply(error: .wrap(error)) }
-  }
-}
-
-public let controlPath = "/tmp/dev.agentcurtain.\(getuid())/control.sock"
+public let controlPath = FileManager.default.homeDirectoryForCurrentUser
+  .appendingPathComponent(".agent-curtain/run/daemon.sock").path
+public let unavailable = CurtainError(
+  "daemon_unavailable", "AgentCurtain is not running.", "Run agent-curtain start.")
 private let ipcError = CurtainError(
-  "ipc_error", "The user-session broker did not respond correctly.")
+  "ipc_error", "The menu bar app did not respond correctly.")
 private let busy = CurtainError(
-  "busy", "Another curtain is already active.", "Check lease status first.")
+  "busy", "AgentCurtain is already running.", "Run agent-curtain status.")
 
 private func address(_ path: String) throws -> sockaddr_un {
   guard path.hasPrefix("/"), path.utf8.count < 100, !path.utf8.contains(0) else {
@@ -105,7 +69,7 @@ private struct Connection {
   }
 }
 
-public struct BrokerClient {
+public struct DaemonClient {
   public let path: String
   public init(path: String = controlPath) { self.path = path }
   public func call(_ request: Request) throws -> Reply {
@@ -120,7 +84,7 @@ public struct BrokerClient {
       }
     }
     if result != 0 {
-      if errno == ENOENT || errno == ECONNREFUSED { throw BrokerEngine.missing }
+      if errno == ENOENT || errno == ECONNREFUSED { throw unavailable }
       guard errno == EINPROGRESS else { throw ipcError }
       try connection.wait(POLLOUT)
     }
@@ -132,7 +96,7 @@ public struct BrokerClient {
   }
 }
 
-public final class BrokerServer {
+public final class DaemonServer {
   private let source: DispatchSourceRead
   private let queue = DispatchQueue(label: "dev.agentcurtain.control")
   public init(
@@ -141,6 +105,14 @@ public final class BrokerServer {
   ) throws {
     var addr = try address(path)
     let directory = (path as NSString).deletingLastPathComponent
+    if path == controlPath {
+      let parent = (directory as NSString).deletingLastPathComponent
+      if mkdir(parent, 0o700) != 0 && errno != EEXIST { throw ipcError }
+      var root = stat()
+      guard lstat(parent, &root) == 0, root.st_mode & S_IFMT == S_IFDIR,
+        root.st_uid == getuid(), root.st_mode & 0o022 == 0
+      else { throw ipcError }
+    }
     if mkdir(directory, 0o700) != 0 && errno != EEXIST { throw ipcError }
     let lockFD = open(directory, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
     guard lockFD >= 0 else { throw ipcError }

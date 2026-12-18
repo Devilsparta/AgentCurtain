@@ -1,121 +1,93 @@
 # AgentCurtain
 
-[English](README.md) · MIT · macOS 14 及以上版本 · Apple Silicon
+[English](README.md) · macOS 14 及以上版本 · Apple Silicon · MIT
 
-AgentCurtain 0.1.0 可以为桌面命令加上可见的限时隐私幕布。命令始终以当前登录用户的身份运行。**使用前请本人解锁 Mac。** 检测到锁屏或不在本地控制台时，CLI 会在启动命令前退出。本版不包含自动解锁、认证插件、特权守护进程或系统安装器。
+为 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 和 [Peekaboo](https://github.com/openclaw/Peekaboo) 准备的菜单栏应用与命令行工具。按 **⌃⌥⌘L** 在每块显示器上显示黑色遮罩。再次按快捷键、点击遮罩，或在遮罩有焦点时按 Esc 即可退出。
 
-## 快速上手
+> **任何人都能收起遮罩，当前会话仍处于解锁状态。** 离开工位时，请使用 **⌃⌘Q** 锁定 Mac。AgentCurtain 保留系统锁屏快捷键，永远不会索要登录密码。
 
-用 Swift 6 和完整 Xcode 工具链构建。如果独立 Command Line Tools 找不到 Testing 模块，可像下面这样仅为当前终端选择工具链。无需打开 Xcode 界面。
+## 安装
+
+用 `SHA256SUMS.txt` 中对应的哈希值校验下载文件。把 `AgentCurtain.app` 复制到“应用程序”，或保留在解压后的 `bin` 同级目录。打开应用即可看到菜单栏图标。默认分发包使用临时签名。如果 macOS 阻止运行，请从源码构建或使用可信的已公证版本。
+
+把解压后的 `bin` 目录加入 PATH 即可使用 `agent-curtain` 及其短别名 `curtain`。应用内部也附带一份 CLI。如果只把应用复制到了“应用程序”，可这样使用。
+
+```bash
+export PATH="/Applications/AgentCurtain.app/Contents/MacOS:$PATH"
+agent-curtain status --json
+agent-curtain doctor --json
+```
+
+## 搭配 agent-desktop
+
+运行桌面任务前先检查会话。想了解幕布效果时，可以先试用限时预览。
+
+```bash
+agent-curtain preview --duration 4
+agent-curtain exec -- agent-desktop status
+agent-curtain exec --lock-after --reason "检查完成" -- agent-desktop status
+agent-curtain hide
+```
+
+CLI 在运行工具前检查控制台会话。如果 Mac 已锁定或用户不在本地控制台，命令会返回错误。默认直通会直接替换 CLI 进程，保留目标工具的参数、标准流和退出码。使用 `--lock-after` 时，CLI 等待子进程结束后再显示防窥遮罩，即使子进程退出码非零也会请求显示。若请求失败，错误信息中会包含子进程退出码。
+
+同样可以包裹 `peekaboo`，或通过 Antigravity、Claude Code、Codex 和 Gemini CLI 的 Shell 工具调用。在源码目录中用 `npx skills add . --skill agent-curtain` 安装[可选 Skill](skills/agent-curtain/SKILL.md)，也可以使用 `npx skills add Devilsparta/AgentCurtain --skill agent-curtain` 从 GitHub 安装。
+
+### 遮罩的边界
+
+每块屏幕都会显示黑色窗口和退出提示。可选的任务原因会显示在主屏幕，请避免填写敏感信息。菜单、系统界面和更高层级的窗口可能依然可见。显示器变化时应用会重建遮罩；无法覆盖所有显示器时会收起窗口并报告错误。
+
+应用使用普通 AppKit 窗口，不全局拦截输入、不修改苹果菜单、不阻止截屏，也不监听击键内容。桌面工具需要自行取得所需权限。遮罩可能改变焦点，截图也可能包含遮罩。基于辅助功能的窗口操作能否继续取决于具体应用，无法保证远程控制始终可用。应用不会阻止睡眠或系统锁屏。
+
+## 命令
+
+所有命令都支持 `--json`，请放在子命令分隔符之前。
+
+| 命令 | 行为 |
+| --- | --- |
+| `start` 或 `daemon` | 按需启动菜单栏应用，就绪后返回 |
+| `stop` | 收起幕布，释放应用快捷键并退出 |
+| `show [--reason TEXT]` 或 `lock [--reason TEXT]` | 显示可随时退出的幕布，必要时启动应用 |
+| `hide` | 收起幕布，保留菜单栏应用 |
+| `preview [--duration 4]` | 启动 1 至 60 秒的倒计时后立即返回，已有持续遮罩时拒绝替换 |
+| `status` | 报告会话、应用、快捷键、辅助功能预检及遮罩状态 |
+| `doctor` | 只读诊断，不请求授权或启动应用 |
+| `hotkey status` | 查看已配置和已注册的应用快捷键 |
+| `hotkey enable` 或 `hotkey restore` | 启用应用快捷键，或释放并停用它们 |
+| `exec [--lock-after] [--reason TEXT] -- COMMAND ...` | 在已解锁的控制台运行命令，可选结束后显示遮罩 |
+
+`curtain_visible` 表示窗口显示状态。`curtain_locked` 和 `hotkey_hijacked` 始终为假。`os_screen_locked` 反映采样时的系统锁屏标志，离开控制台请检查 `session` 是否为 `off_console`。会话检测依赖 WindowServer 的未公开行为，结果仅供参考。
+
+使用 `exec --json` 时，子进程标准输出会转到标准错误，标准输出仅包含一份 JSON 结果。命令执行完成时仍可能返回非零退出码。
+
+```json
+{"version":"0.1.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_locked":false}}
+```
+
+## 快捷键和本地通信
+
+应用运行时默认注册 **Control + Option + Command + L**。如需再加一个使用相同修饰键的快捷键，将以下内容写入 `~/.config/agent-curtain/config.json` 后重启应用。
+
+```json
+{"enabled":true,"additional":"P"}
+```
+
+附加键可选 L、Q 以外的单个 ASCII 字母，按 ANSI 物理键位识别。遇到注册冲突会撤销本组注册并在诊断中提示。`hotkey restore` 保留附加键配置并停用注册。全局偏好设置保持不变。
+
+菜单栏应用通过 `~/.agent-curtain/run/daemon.sock` 接收按行分隔的 JSON 请求。连接双方必须属于相同用户。该用户的其他进程也能显示或收起遮罩。套接字只接受固定操作，子命令由 CLI 在本地运行。
+
+## 构建与验证
+
+使用完整 Xcode 提供的 Swift 6 工具链。如果独立 Command Line Tools 无法导入 Testing，可仅在当前终端设置 `DEVELOPER_DIR`。
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-export PATH="$PWD/dist/bin:$PATH"
-curtain doctor --json
-curtain exec -- echo "hello curtain"
+./scripts/package-release.sh 0.1.0
 ```
 
-下载压缩包后，请先与 `SHA256SUMS.txt` 中对应的哈希值比对。完整解压目录，将其中的 `bin` 加入 PATH，保留同级的 Guardian 应用。默认构建采用临时签名，macOS 可能阻止下载的程序运行。可在本地从源码构建，或选择可信的已公证发行版。
+单元测试通过协议替身模拟会话、权限、窗口、快捷键注册、配置和命令执行。套接字测试使用私有临时目录。冒烟测试仅运行帮助、状态、诊断和快捷键状态查询。
 
-**预览模式**会短暂覆盖所有显示器。移鼠标或按任意键即可结束。预览仅监听应用窗口内的事件，退出时不会请求锁屏。
-
-```bash
-curtain preview-curtain --duration 4 --reason "隐私幕布演示"
-```
-
-## 配合桌面 Agent
-
-用 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 或 [Peekaboo](https://github.com/openclaw/Peekaboo) 查看和操作桌面。AgentCurtain 负责传递参数，不实现点击，也不代替工具申请权限。
-
-```bash
-curtain exec -- agent-desktop status
-curtain exec -- agent-desktop snapshot --help
-curtain exec -- peekaboo --help
-```
-
-Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 调用这些命令。集成方式为 CLI 和 [Agent Skill](skills/agent-curtain/SKILL.md)，不附带编辑器扩展或 MCP 服务。可在源码目录运行 `npx skills add . --skill agent-curtain`。仓库公开后也可使用 `npx skills add Devilsparta/AgentCurtain --skill agent-curtain`。
-
-### 单任务保护
-
-**此模式可能终止前台任务并锁屏。** 请先保存工作，并在系统设置中检查 Guardian 的输入监控权限。未建立输入监听或未能显示所有幕布窗口时，命令不会启动。任务原因显示在主屏幕，请勿填入敏感信息。
-
-```bash
-curtain exec --always-curtain --ttl 120 --reason "检查窗口" -- agent-desktop status
-```
-
-子进程正常结束后收起幕布并保留退出码。检测到物理输入、超时、收到中断信号或失去监听时，Guardian 会取消托管的子进程并请求锁屏。看门狗进程在 Guardian 的通信管道意外断开时请求锁屏。它无法处理进程卡死，也无法保证所有后代进程都已退出。
-
-### 多步租约
-
-**独立租约到期或主动停止时会请求锁屏。** 下例需要 Bash 和 jq。若中断时必须同时终止命令，建议改用单次受保护的 `exec` 包裹前台脚本。
-
-```bash
-set -euo pipefail
-id=$(curtain lease start --ttl 120 --reason "查看桌面窗口" --json | jq -er '.data.lease_id')
-trap 'curtain lease stop --lease-id "$id"' EXIT
-check_lease() {
-  curtain lease status --json | jq -e --arg id "$id" '.data.lease.lease_id == $id' >/dev/null
-}
-check_lease
-agent-desktop status
-curtain lease renew --lease-id "$id" --ttl 120
-check_lease
-agent-desktop snapshot --help
-```
-
-## 命令速查
-
-所有命令都支持 `--json`。请将它放在子命令分隔符之前。`curtain` 是指向 `agent-curtain` 的软链。
-
-| 命令 | 功能 |
-| --- | --- |
-| `status` | 会话状态、用户态 Broker 连接、应用和系统组件清单、权限预检及活跃租约 |
-| `doctor` | 只读检查和后续建议，不请求授权 |
-| `preview-curtain [--duration 4] [--reason TEXT]` | 带倒计时的幕布演示 |
-| `exec [--always-curtain] [--ttl 120] [--reason TEXT] -- COMMAND ...` | 默认直接替换 CLI 进程并继承标准流。TTL 仅用于保护模式 |
-| `lease start [--ttl 120] [--reason TEXT]` | 开启一个用户会话幕布，返回 UUID 和 ISO 8601 到期时间 |
-| `lease renew --lease-id UUID [--ttl 120]` | 从当前时刻重新计算到期时间 |
-| `lease status` | 获取活跃状态及租约信息 |
-| `lease stop [--lease-id UUID]` | 结束指定租约，省略 ID 时结束当前租约 |
-| `enable --dry-run` | 检查便携目录布局，明确列出零项系统修改。实际启用和卸载均返回不支持 |
-
-时长取 1 至 3600 的整数秒。JSON 模式把子进程的标准输出转到标准错误，保证标准输出仅包含一个封装结果。非零子进程退出码也属于执行完成，请检查 `exit_code` 和 CLI 退出码。
-
-```json
-{"version":"0.1.0","ok":true,"command":"exec","data":{"mode":"passthrough","exit_code":0}}
-```
-
-```json
-{"version":"0.1.0","ok":false,"command":"exec","error":{"code":"screen_locked","message":"An unlocked local desktop is required.","recovery":"Ask the user to unlock macOS at the console, then retry."}}
-```
-
-## 架构与限制
-
-```mermaid
-flowchart LR
-  CLI --> Gate[检查控制台会话]
-  Gate -->|锁屏或离开控制台| Stop[返回错误]
-  Gate -->|已解锁| Direct[直接替换进程]
-  Gate -->|需要遮罩| Guardian[Guardian 应用]
-  Guardian --> Screens[每块显示器一个窗口]
-  Guardian --> Input[只读输入监听]
-  Guardian --> Job[托管子进程或独立租约]
-  CLI <-->|本地 JSON 套接字| Guardian
-  Guardian -->|管道| Watchdog[看门狗]
-```
-
-- Broker 运行在 Guardian 内部。控制套接字使用私有目录、同用户身份检查、消息长度限制和读取超时。同用户进程能查看和管理租约。IPC 不接受执行命令或解锁请求。
-- 幕布可以减少旁观者看到屏幕内容的机会，无法阻止截屏、控制其他应用、拦截输入或保证在空间切换、显示器热插拔和睡眠时持续遮挡。截图可能包含幕布。系统锁定标志和锁屏请求依赖未公开的 macOS 行为，可能随系统版本变化。重要任务请本人确认锁屏结果。
-- 过滤器忽略带特定标记或来源 PID 为正的事件。PID 为零的按键、点击、滚轮立即触发中断，移动距离累计超过六个单位时触发。启发式判断可能误判，不记录按键内容，也不保证固定响应上限。
-- 独立租约无法接管另行启动的工具。会话状态为采样结果，默认直通仅在开始时检查一次。锁屏请求可能失败，请先保存工作，并对重要任务保持监督。
-
-## 验证与分发
-
-`swift test` 使用内存替身模拟会话、权限、输入与锁屏请求，并测试临时目录中的真实套接字和无害子进程。`./scripts/smoke.sh` 只运行只读诊断、干跑和无害直通检查，不启动幕布或保护租约。
-
-用 `./scripts/package-release.sh 0.1.0` 在 `dist/release` 生成 tar.gz、ZIP 和 SHA-256 清单。CI 由推送和拉取请求触发。Release 由版本匹配的标签或在该标签对应提交上手动触发。两者均使用 macOS 15。
-
-如需 Developer ID 分发，请先构建，将 `DEVELOPER_ID` 设为 Developer ID Application 签名身份，将 `NOTARY_PROFILE` 设为现有钥匙串配置名。仅在明确要向 Apple 提交时运行 `./scripts/notarize-release.sh`。脚本会启用加固运行时并签名应用与 CLI，提交应用公证，装订并验证票据，然后重新打包并提交 ZIP。ZIP 本身不能装订票据。详见 [Apple 公证工作流](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)。
+给构建及打包脚本设置 `APPLE_SIGNING_IDENTITY` 可使用 Developer ID 证书签名，默认使用临时签名，公证需另行完成。打包脚本在 `dist/release` 生成 DMG、tar.gz、ZIP 和校验和。CI 在 macOS 15 上测试推送和拉取请求。Release 支持匹配版本的标签推送或手动选择标签对应提交。

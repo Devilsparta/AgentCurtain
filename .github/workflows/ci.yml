@@ -13,4 +13,4 @@ jobs:
       - run: swift test -Xswiftc -warnings-as-errors
       - run: ./scripts/build-all.sh
       - run: ./scripts/smoke.sh
-      - run: ./scripts/package-release.sh "$(dist/bin/agent-curtain --version)"
+      - run: ./scripts/package-release.sh "$(plutil -extract CFBundleShortVersionString raw dist/AgentCurtain.app/Contents/Info.plist)"
