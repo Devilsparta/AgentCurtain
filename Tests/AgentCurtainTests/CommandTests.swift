@@ -9,7 +9,7 @@ struct HotkeyTests {
     f.manager.start()
     #expect(f.keys.active == ["L"])
     #expect(!f.manager.status.hotkey_hijacked)
-    f.store.config = ShortcutConfig(additional: "p")
+    f.store.config = CurtainConfig(additional: "p")
     f.manager.start()
     #expect(f.keys.active == ["L", "P"])
     #expect(f.manager.status.configured == ["⌃⌘L", "⌃⌘P"])
@@ -17,7 +17,7 @@ struct HotkeyTests {
   }
   @Test func togglePreservesAdditional() {
     let f = Fixture()
-    f.store.config = ShortcutConfig(additional: "K")
+    f.store.config = CurtainConfig(additional: "K")
     f.manager.start()
     #expect(f.controller.handle(Request(.restoreHotkey)).shortcuts?.registered == false)
     #expect(f.keys.active.isEmpty)
@@ -28,12 +28,12 @@ struct HotkeyTests {
   }
   @Test func reservedLettersAndInvalidValues() {
     for value in ["q", "Q", "l", "LL", "é", "", "7", "⌘"] {
-      #expect(throws: CurtainError.self) { try ShortcutConfig(additional: value).validated() }
+      #expect(throws: CurtainError.self) { try CurtainConfig(additional: value).validated() }
     }
   }
   @Test func conflictIsAtomic() {
     let f = Fixture()
-    f.store.config = ShortcutConfig(additional: "P")
+    f.store.config = CurtainConfig(additional: "P")
     f.keys.conflict = "P"
     f.manager.start()
     #expect(f.keys.active.isEmpty)
@@ -50,7 +50,7 @@ struct HotkeyTests {
   }
   @Test func disabledDoesNotRegister() {
     let f = Fixture()
-    f.store.config = ShortcutConfig(enabled: false)
+    f.store.config = CurtainConfig(enabled: false)
     f.manager.start()
     #expect(f.keys.active.isEmpty)
     #expect(!f.manager.status.enabled)
@@ -136,7 +136,7 @@ struct CommandTests {
     for (bytes, ok) in [(good, true), (bad, false)] {
       let obj = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
       #expect(obj["ok"] as? Bool == ok)
-      #expect(obj["version"] as? String == "0.1.0")
+      #expect(obj["version"] as? String == "0.2.0")
       #expect(obj["command"] as? String == "status")
       #expect((obj["error"] == nil) == ok)
       #expect((obj["data"] != nil) == ok)

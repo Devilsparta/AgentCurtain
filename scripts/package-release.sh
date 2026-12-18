@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=${1:?Pass a version such as 0.1.0}
+version=${1:?Pass a version such as 0.2.0}
 [[ "$version" == "$(plutil -extract CFBundleShortVersionString raw dist/AgentCurtain.app/Contents/Info.plist)" ]] || { echo "Version mismatch" >&2; exit 1; }
 name="AgentCurtain-v$version-macos-arm64"
 stage=$(mktemp -d)

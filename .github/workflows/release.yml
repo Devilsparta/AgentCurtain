@@ -37,7 +37,7 @@ jobs:
             gh release upload "$TAG" "${files[@]}" --clobber
           else
             gh release create "$TAG" "${files[@]}" --verify-tag --title "AgentCurtain $TAG" \
-              --notes "Apple Silicon, macOS 14+. Ad-hoc signed. Visual privacy only. Dismiss with Esc, Control-Command-L or the lower-right exit button. Use Control-Command-Q for the system lock."
+              --notes "Aurelia and Yunagi bring animated SceneKit miniatures to the primary display. Choose Minimal for black. Display idle sleep prevention is on while covered by default. Use --no-keep-awake to opt out. Visual privacy only. Control-Command-Q still locks macOS. Apple Silicon, macOS 14+, ad-hoc signed."
           fi
           gh release view "$TAG" --json assets,isDraft | jq -e '
             .isDraft == false and (.assets | length == 4 and all(.size > 0))'

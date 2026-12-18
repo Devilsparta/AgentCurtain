@@ -2,12 +2,13 @@ import Foundation
 
 public struct Arguments {
   public static let usage = """
-    AgentCurtain 0.1.0 • macOS 14+
+    AgentCurtain 0.2.0 • macOS 14+
     Usage: agent-curtain <command> [--json]
       start | daemon | stop
-      on | off | toggle
+      on [--theme NAME] [--no-keep-awake] | off | toggle
+      theme [aurelia|yunagi|minimal]
       lock                                  alias for on, visual privacy only
-      preview [--duration 4]
+      preview [--duration 4] [--theme NAME]
       status | doctor
       hotkey status | enable | restore     app shortcuts only (⌃⌘L)
       exec [--curtain] [--keep-curtain] [--json] -- COMMAND [ARG...]
@@ -23,6 +24,8 @@ public struct Arguments {
   public private(set) var curtain = false
   public private(set) var keepCurtain = false
   public let child: [String]
+  public private(set) var theme: Theme?
+  public private(set) var noKeepAwake = false
 
   public static func header(_ args: [String]) -> (String, Bool) {
     let options = args.prefix { $0 != "--" }
@@ -46,9 +49,17 @@ public struct Arguments {
     case "--help", "help", "doctor", "status", "start", "daemon", "stop", "hide", "off", "toggle",
       "hotkey status", "hotkey enable", "hotkey restore":
       allowed = []
-    case "preview": allowed = ["--duration"]
+    case "theme":
+      if let value = flags.popFirst() {
+        guard let parsed = Theme(rawValue: value) else {
+          throw usage("Expected aurelia, yunagi or minimal.")
+        }
+        theme = parsed
+      }
+      allowed = []
+    case "preview": allowed = ["--duration", "--theme"]
     case "exec": allowed = ["--curtain", "--keep-curtain"]
-    case "on", "show", "lock": allowed = ["--reason"]
+    case "on", "show", "lock": allowed = ["--reason", "--theme", "--no-keep-awake"]
     default: throw usage("Unknown command.")
     }
     if command == "exec" {
@@ -59,6 +70,12 @@ public struct Arguments {
     while let option = flags.popFirst() {
       guard allowed.remove(option) != nil else { throw usage("Unexpected or repeated option.") }
       switch option {
+      case "--no-keep-awake": noKeepAwake = true
+      case "--theme":
+        guard let value = flags.popFirst(), let parsed = Theme(rawValue: value) else {
+          throw usage("Expected aurelia, yunagi or minimal.")
+        }
+        theme = parsed
       case "--curtain": curtain = true
       case "--keep-curtain":
         keepCurtain = true

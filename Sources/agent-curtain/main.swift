@@ -74,6 +74,20 @@ do {
     }
   case "status": try printResult(readStatus(), args: args)
   case "doctor": try printResult(Doctor(readStatus(), installed: findApp() != nil), args: args)
+  case "theme":
+    if let theme = args.theme {
+      do {
+        let reply = try client.call(Request(.setTheme, theme: theme))
+        try printResult(diagnostics(reply), args: args)
+      } catch let failure as CurtainError where failure == unavailable {
+        var config = try store.load()
+        config.theme = theme
+        try store.save(config)
+        try printResult(diagnostics(), args: args)
+      }
+    } else {
+      try printResult(readStatus(), args: args)
+    }
   case "hotkey status": try printResult(readStatus().hotkey, args: args)
   case "start", "daemon":
     try printResult(diagnostics(try ensureRunning()), args: args)
@@ -99,7 +113,9 @@ do {
     let action: Request.Action =
       Request.Action(rawValue: args.command) ?? .show
     let reply = try present(
-      Request(action, duration: action == .preview ? args.seconds : nil, reason: args.reason))
+      Request(
+        action, duration: action == .preview ? args.seconds : nil, reason: args.reason,
+        theme: args.theme, keepAwake: args.noKeepAwake ? false : nil))
     try printResult(diagnostics(reply), args: args)
   case "exec":
     let result = try execute(args, detector: detector) { request in

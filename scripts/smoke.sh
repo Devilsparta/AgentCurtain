@@ -4,8 +4,10 @@ cd "$(dirname "$0")/.."
 cli=./dist/bin/agent-curtain
 "$cli" --help
 "$cli" status --json | jq -e '
-  .ok and .command == "status" and .version == "0.1.0" and
+  .ok and .command == "status" and .version == "0.2.0" and
   (.data | .hotkey_hijacked == false and
+    (.theme == "aurelia" or .theme == "yunagi" or .theme == "minimal") and
+    (.keep_awake_active | type == "boolean") and
     (if .session == "off_console" then .state == null and .desktop_available == false
      elif .os_screen_locked then .state == "os_screen_locked" and (.curtain_visible | not)
      elif .curtain_visible then .state == "curtain_active"

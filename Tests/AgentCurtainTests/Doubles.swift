@@ -11,7 +11,9 @@ final class MockDesktop: CurtainDisplaying, SessionDetecting, PermissionChecking
   var text: String?
   func current() -> Session { state }
   func trusted() -> Bool { false }
-  func show(mode: CurtainMode, reason: String?, remaining: Int?) throws {
+  var theme: Theme?
+  func show(mode: CurtainMode, theme: Theme, reason: String?, remaining: Int?) throws {
+    self.theme = theme
     covers += 1
     if broken { throw CurtainError("display", "No screens.") }
     visible = true
@@ -26,11 +28,11 @@ final class MockDesktop: CurtainDisplaying, SessionDetecting, PermissionChecking
 }
 
 final class MockConfig: ConfigStore {
-  var config = ShortcutConfig()
+  var config = CurtainConfig()
   var writes = 0
   var writable = true
-  func load() -> ShortcutConfig { config }
-  func save(_ value: ShortcutConfig) throws {
+  func load() -> CurtainConfig { config }
+  func save(_ value: CurtainConfig) throws {
     guard writable else { throw CurtainError("write", "Cannot save.") }
     config = value
     writes += 1
@@ -45,14 +47,30 @@ final class MockRegistry: ShortcutRegistering {
   }
   func unregisterAll() { active.removeAll() }
 }
+final class MockPower: DisplaySleepPreventing {
+  var active = false
+  var available = true
+  var acquisitions = 0
+  var releases = 0
+  func acquire() {
+    acquisitions += 1
+    active = available
+  }
+  func release() {
+    releases += 1
+    active = false
+  }
+}
 final class Fixture {
+  let power = MockPower()
   let desktop = MockDesktop()
   let store = MockConfig()
   let keys = MockRegistry()
   var now = 0.0
   lazy var manager = HotkeyManager(store: store, registry: keys)
   lazy var controller = CurtainController(
-    display: desktop, session: desktop, hotkeys: manager, now: { [unowned self] in self.now })
+    display: desktop, session: desktop, hotkeys: manager, power: power,
+    now: { [unowned self] in self.now })
 }
 final class MockCommand: CommandRunning {
   var ran = false

@@ -1,8 +1,8 @@
 # AgentCurtain
 
-[English](README.md) · [下载 v0.1.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.1.0) · macOS 14 及以上版本 · Apple Silicon · MIT
+[English](README.md) · [下载 v0.2.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.2.0) · macOS 14 及以上版本 · Apple Silicon · MIT
 
-面向 macOS 桌面 Agent 的多屏隐私幕布。按 **⌃⌘L** 遮住所有显示器，让 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 通过辅助功能树操作应用。落在黑幕空白处的普通点击由窗口接收，不会关闭幕布。
+面向 macOS 桌面 Agent 的多屏隐私幕布。按 **⌃⌘L** 遮住所有显示器，让 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 通过辅助功能树操作应用。落在幕布空白处的普通点击由窗口接收，不会关闭幕布。
 
 > **Mac 仍处于解锁状态，任何人都能收起幕布。** 离开工位时请按 **⌃⌘Q** 锁定 macOS。AgentCurtain 不索取凭据、不修改系统认证设置，也不安装全局输入过滤器。
 
@@ -18,6 +18,42 @@ agent-curtain status --json
 agent-curtain doctor --json
 agent-curtain preview --duration 4
 ```
+
+## v0.2.0 幕布主题
+
+从菜单栏的**幕布主题**子菜单选择，或直接使用 CLI。
+
+| 名称 | 主屏幕效果 |
+| --- | --- |
+| `aurelia` 云穹浮空城（默认） | 白瓷浮岛、水晶尖塔、花园、磁悬浮列车和反向公转的光环，镜头约 56 秒环绕一周 |
+| `yunagi` 夕凪海滨町 | 暮色中的坡道小町，电车沿海堤缓行，灯塔旋转，海面泛起暖色波光，镜头约 60 秒环绕一周 |
+| `minimal` 极简纯黑 | 所有显示器纯黑，不创建 SceneKit 视图或运行动画循环 |
+
+```bash
+agent-curtain theme
+agent-curtain preview --duration 5 --theme yunagi
+agent-curtain theme minimal
+agent-curtain on --theme aurelia --no-keep-awake
+agent-curtain off
+```
+
+`theme 名称`、菜单栏选择和 `on --theme 名称` 都会保存主题。预览指定的主题只在本次演示期间有效。升级时请先退出旧菜单栏应用再打开新版本，既有快捷键配置会保留。
+
+主屏使用原生 SceneKit 与 Metal，开启 4 倍多重采样抗锯齿。Swift 几何模型、物理材质、Core Graphics 贴图和 HDR 泛光均在本机生成，不依赖外部美术资源。透明输入层隔开了指针和镜头，拖拽不会旋转模型。副屏只显示同色系渐变。主屏在模型加载期间或 Metal 不可用时也显示渐变。默认目标帧率为 60 fps，低电量模式下为 30 fps。开启“减弱动态效果”后改用静态构图。
+
+### 幕布期间防止自动息屏
+
+此选项默认开启，预览和极简纯黑主题也适用。菜单栏开关会保存偏好，`on --no-keep-awake` 只对本次幕布生效。应用只在幕布显示期间申请[防止显示器因空闲休眠的断言](https://developer.apple.com/documentation/iokit/kiopmassertiontypepreventuseridledisplaysleep)，可能增加耗电。主动锁屏、合盖睡眠和系统安全策略仍然有效。收起幕布、锁屏、睡眠、切换会话或退出时，应用释放自己持有的断言。
+
+用 `agent-curtain status --json` 查看当前主题 `data.theme`、本次偏好 `data.keep_awake_while_active` 和实际持有状态 `data.keep_awake_active`。若申请失败，幕布仍显示，`doctor` 会报告问题。
+
+以下配置选择夕凪，并允许显示器按系统空闲设置休眠。直接编辑 `~/.config/agent-curtain/config.json` 后请重启应用。
+
+```json
+{"enabled":true,"key":"L","theme":"yunagi","keep_awake_while_active":false}
+```
+
+幕布窗口标题和辅助功能帮助会向桌面工具说明这是用户主动开启的防窥层。其他软件可能忽略这些提示。Agent 应直接操作目标应用，将右下角退出按钮留给本地用户。
 
 ### 如何退出幕布
 
@@ -49,7 +85,7 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 | agent-desktop Headless AX | 辅助功能操作通常无需移动鼠标，仍取决于应用支持和权限 |
 | 浏览器 CDP / Playwright | 页面级操作通常不依赖桌面窗口顺序 |
 | 单窗口截图，包括部分 [Peekaboo](https://github.com/openclaw/Peekaboo) 模式 | 可能获取目标窗口内容，需核实截图后端、目标和权限 |
-| 整屏截图或视觉 Agent | 可能只能看到黑幕，请勿盲点 |
+| 整屏截图或视觉 Agent | 可能只看到幕布场景或纯黑画面，请勿盲点 |
 | 坐标点击和模拟键入 | 指针事件落在幕布上，键盘事件跟随焦点 |
 
 ## 三态模型
@@ -71,8 +107,9 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 | 命令 | 行为 |
 | --- | --- |
 | `start` / `stop` | 启动菜单栏应用，或关闭幕布并退出 |
-| `on` / `off` / `toggle` | 显示、收起或切换幕布。`lock` 只是 `on` 的别名 |
-| `preview [--duration 4]` | 启动 1 至 60 秒的预览，不替换已有的持续幕布 |
+| `theme [NAME]` | 查看或保存主题 |
+| `on [--theme NAME] [--no-keep-awake]` / `off` / `toggle` | 显示、收起或切换幕布。`lock` 只是 `on` 的别名 |
+| `preview [--duration 4] [--theme NAME]` | 启动 1 至 60 秒的预览，不替换已有的持续幕布 |
 | `status` / `doctor` | 只读状态或诊断建议，不请求权限 |
 | `hotkey status` / `enable` / `restore` | 查看、启用或释放应用自身快捷键 |
 | `exec [--curtain] [--keep-curtain] -- COMMAND ...` | 启动前检查会话。普通直通直接替换进程，仅在启动时检查 |
@@ -80,7 +117,7 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 使用 `exec --json` 时，子进程标准输出会转到标准错误，标准输出只保留一份 JSON。即使 `ok` 为真也应检查子进程退出码。
 
 ```json
-{"version":"0.1.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.2.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## 配置与限制
@@ -100,9 +137,9 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.1.0
+./scripts/package-release.sh 0.2.0
 ```
 
-单元测试用协议替身模拟窗口、会话、权限、快捷键、配置和子进程。套接字测试使用私有临时目录。冒烟测试仅查询帮助、状态和诊断，不启动真实幕布、注册快捷键或锁屏。
+单元测试用协议替身模拟窗口、会话、权限、快捷键、配置、电源断言和子进程。套接字测试使用私有临时目录。冒烟测试仅查询帮助、状态和诊断，不启动真实幕布、注册快捷键或锁屏。
 
 为构建和打包脚本设置 `APPLE_SIGNING_IDENTITY` 可使用 Developer ID 证书签名。公证需另行完成。macOS 15 工作流检查推送与拉取请求，根据版本标签发布三种格式的安装包和 SHA-256 校验清单。

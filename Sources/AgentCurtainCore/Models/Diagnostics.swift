@@ -15,6 +15,9 @@ public struct StatusReport: Encodable {
   public let os_screen_locked: Bool
   public let curtain_locked = false
   public let curtain_visible: Bool
+  public let theme: Theme
+  public let keep_awake_while_active: Bool
+  public let keep_awake_active: Bool
   public let mode: CurtainMode
   public let daemon_running: Bool
   public let hotkey_hijacked = false
@@ -42,12 +45,16 @@ public struct StatusReport: Encodable {
     guidance =
       desktop_available ? nil : "Stop desktop actions until the user returns and unlocks macOS."
     connection_error = connectionError
+    let settings = try? store.load()
+    theme = reply?.theme ?? settings?.theme ?? .aurelia
+    keep_awake_while_active = reply?.keepAwake ?? settings?.keep_awake_while_active ?? true
+    keep_awake_active = reply?.awakeActive == true
     if let shortcuts = reply?.shortcuts {
       hotkey = shortcuts
     } else {
       do { hotkey = HotkeyStatus(config: try store.load().validated(), registered: false) } catch {
         hotkey = HotkeyStatus(
-          config: ShortcutConfig(enabled: false), registered: false,
+          config: CurtainConfig(enabled: false), registered: false,
           issue: CurtainError.wrap(error).message)
       }
     }
@@ -65,6 +72,11 @@ public struct Doctor: Encodable {
   public init(_ report: StatusReport, installed: Bool) {
     let tests = [
       ("session", report.session == .unlocked, "Sign in and unlock the local desktop."),
+      (
+        "display_power",
+        !report.curtain_visible || !report.keep_awake_while_active || report.keep_awake_active,
+        "The display sleep assertion is unavailable. Check power settings."
+      ),
       ("app", installed, "Keep AgentCurtain.app next to bin/ or copy it to Applications."),
       (
         "daemon", report.daemon_running,

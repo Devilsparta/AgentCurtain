@@ -1,8 +1,8 @@
 # AgentCurtain
 
-[简体中文](README.zh-CN.md) · [Download v0.1.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.1.0) · macOS 14+ · Apple Silicon · MIT
+[简体中文](README.zh-CN.md) · [Download v0.2.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.2.0) · macOS 14+ · Apple Silicon · MIT
 
-A multi-display privacy curtain for macOS computer-use agents. Press **⌃⌘L** to cover the displays while [agent-desktop](https://github.com/vercel-labs/agent-desktop) works with an app's accessibility tree. Ordinary clicks on the black surface stay in the window and leave it open.
+A multi-display privacy curtain for macOS computer-use agents. Press **⌃⌘L** to cover the displays while [agent-desktop](https://github.com/vercel-labs/agent-desktop) works with an app's accessibility tree. Ordinary clicks on the curtain stay in the window and leave it open.
 
 > **Your Mac remains unlocked.** Anyone can dismiss the curtain. Press **⌃⌘Q** to lock macOS before leaving the computer unattended. AgentCurtain never asks for credentials, changes authentication settings or installs a global input filter.
 
@@ -18,6 +18,42 @@ agent-curtain status --json
 agent-curtain doctor --json
 agent-curtain preview --duration 4
 ```
+
+## Themes in v0.2.0
+
+Use **Curtain theme** in the menu bar or choose a theme from the CLI.
+
+| Name | Primary display |
+| --- | --- |
+| `aurelia` (default) | A floating porcelain city with glass towers, gardens, a maglev loop and counter-rotating rings. A full orbit takes 56 seconds. |
+| `yunagi` | A seaside town at sunset with a hillside tram, a rotating lighthouse and rippling reflections. A full orbit takes 60 seconds. |
+| `minimal` | A black curtain on every display. No SceneKit view or animation loop. |
+
+```bash
+agent-curtain theme
+agent-curtain preview --duration 5 --theme yunagi
+agent-curtain theme minimal
+agent-curtain on --theme aurelia --no-keep-awake
+agent-curtain off
+```
+
+`theme NAME`, the menu selection and `on --theme NAME` save the choice. A preview override lasts only until the demo ends. To upgrade, quit any older menu bar instance before opening the new app. Existing shortcut settings carry over.
+
+The primary screen uses native SceneKit on Metal with 4× MSAA. Swift geometry, physically based materials, Core Graphics textures and HDR bloom supply the artwork without external assets. A transparent input surface keeps pointer events away from the camera. Secondary displays use a matching gradient. The gradient also covers the primary display while the model loads or if Metal is unavailable. The renderer targets 60 fps, or 30 in Low Power Mode. Reduce Motion selects a still composition.
+
+### Display power
+
+**Keep display awake while active** defaults to on, including during previews and in Minimal. Use the menu switch for a lasting change, or `on --no-keep-awake` for a single activation. The app requests an [idle display sleep assertion](https://developer.apple.com/documentation/iokit/kiopmassertiontypepreventuseridledisplaysleep) only while covered. This can increase battery use. Manual locking, lid sleep and security policies still apply. The app releases its own assertion on dismissal, lock, sleep, session switch or exit.
+
+Use `agent-curtain status --json` to see `data.theme`, the effective preference `data.keep_awake_while_active` and whether this app actually holds an assertion in `data.keep_awake_active`. If the request fails, coverage remains visible and `doctor` reports the issue.
+
+For example, put the following in `~/.config/agent-curtain/config.json` to use Yunagi without preventing idle display sleep. Restart after editing the file directly.
+
+```json
+{"enabled":true,"key":"L","theme":"yunagi","keep_awake_while_active":false}
+```
+
+Window titles and accessibility help identify the curtain as user-requested privacy protection. These descriptions are advisory. Other software may ignore them. Target the intended app directly and leave the corner exit button to the local user.
 
 ### Getting back to your desktop
 
@@ -71,8 +107,9 @@ Place `--json` before the child separator. Every command supports an envelope co
 | Command | Behavior |
 | --- | --- |
 | `start` / `stop` | Launch the menu bar app or close its windows and quit |
-| `on` / `off` / `toggle` | Show, dismiss or switch coverage. `lock` is a visual alias for `on` |
-| `preview [--duration 4]` | Start a 1–60 second demo. An existing privacy curtain is preserved |
+| `theme [NAME]` | Inspect or save the theme |
+| `on [--theme NAME] [--no-keep-awake]` / `off` / `toggle` | Show, dismiss or switch coverage. `lock` is a visual alias for `on` |
+| `preview [--duration 4] [--theme NAME]` | Start a 1–60 second demo. An existing privacy curtain is preserved |
 | `status` / `doctor` | Read-only state or checks and next steps. No permission prompts |
 | `hotkey status` / `enable` / `restore` | Inspect, enable or release the app's own shortcuts |
 | `exec [--curtain] [--keep-curtain] -- COMMAND ...` | Check the session before running a command. Plain passthrough replaces the process and checks only on entry |
@@ -80,7 +117,7 @@ Place `--json` before the child separator. Every command supports an envelope co
 With `exec --json`, child stdout is routed to stderr so stdout contains just the envelope. Check the child exit code even when `ok` is true.
 
 ```json
-{"version":"0.1.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.2.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## Configuration and limits
@@ -100,9 +137,9 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.1.0
+./scripts/package-release.sh 0.2.0
 ```
 
-Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration and child commands. Socket tests use a private temporary directory. Smoke checks run only help, status and doctor. These checks do not exercise live windows, hotkeys or locking.
+Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration, power assertions and child commands. Socket tests use a private temporary directory. Smoke checks run only help, status and doctor. These checks do not exercise live windows, hotkeys or locking.
 
 Set `APPLE_SIGNING_IDENTITY` for both scripts to use a Developer ID identity. Notarization is separate. The macOS 15 workflows test pushes and pull requests, then publish tagged releases with three packages and SHA-256 checksums.

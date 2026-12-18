@@ -6,7 +6,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let registry = CarbonShortcuts()
   private lazy var shortcuts = HotkeyManager(store: FileConfig(), registry: registry)
   private lazy var curtain = CurtainController(
-    display: displays, session: LiveSessionDetector(), hotkeys: shortcuts)
+    display: displays, session: LiveSessionDetector(), hotkeys: shortcuts, power: DisplayPower())
   private lazy var item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   private var server: DaemonServer?
   private var timer: Timer?
@@ -50,6 +50,12 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     center.addObserver(
       self, selector: #selector(shutdown(_:)), name: NSWorkspace.willPowerOffNotification,
       object: nil)
+    center.addObserver(
+      self, selector: #selector(refreshAppearance(_:)),
+      name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(refreshAppearance(_:)), name: .NSProcessInfoPowerStateDidChange,
+      object: nil)
     shortcuts.start()
     let menu = NSMenu()
     menu.delegate = self
@@ -92,6 +98,21 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     _ = add(title + label, #selector(toggle))
     _ = add(tr("Preview for 4 seconds", "预览 4 秒"), #selector(preview))
     menu.addItem(.separator())
+    let themes = NSMenu()
+    let sub = NSMenuItem(title: tr("Curtain theme", "幕布主题"), action: nil, keyEquivalent: "")
+    sub.submenu = themes
+    menu.addItem(sub)
+    for theme in Theme.allCases {
+      let option = NSMenuItem(
+        title: theme.title(chinese: chinese), action: #selector(changeTheme(_:)), keyEquivalent: "")
+      option.representedObject = theme.rawValue
+      option.target = self
+      option.state = curtain.theme == theme ? .on : .off
+      themes.addItem(option)
+    }
+    let awake = add(tr("Keep display awake while active", "幕布期间防止自动息屏"), #selector(toggleAwake))
+    awake.state = curtain.keepAwake ? .on : .off
+    menu.addItem(.separator())
     let shortcut = add(tr("Enable app shortcuts", "启用应用快捷键"), #selector(changeShortcut))
     shortcut.state = shortcuts.status.registered ? .on : .off
     _ = add(tr("Diagnostics…", "状态诊断…"), #selector(diagnose))
@@ -99,8 +120,18 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     _ = add(tr("Quit AgentCurtain", "退出 AgentCurtain"), #selector(quit))
   }
 
-  private func perform(_ action: Request.Action) {
-    let reply = curtain.handle(Request(action))
+  @objc private func changeTheme(_ sender: NSMenuItem) {
+    guard let name = sender.representedObject as? String, let theme = Theme(rawValue: name) else {
+      return
+    }
+    perform(.setTheme, theme: theme)
+  }
+  @objc private func toggleAwake() { perform(.setAwake, keepAwake: !curtain.keepAwake) }
+  @objc private func refreshAppearance(_ notification: Notification) {
+    applicationDidChangeScreenParameters(notification)
+  }
+  private func perform(_ action: Request.Action, theme: Theme? = nil, keepAwake: Bool? = nil) {
+    let reply = curtain.handle(Request(action, theme: theme, keepAwake: keepAwake))
     update()
     if let error = reply.error, curtain.mode == .hidden,
       LiveSessionDetector().current() == .unlocked
@@ -153,6 +184,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     do { try curtain.refreshDisplays() } catch { alert(CurtainError.wrap(error).message) }
   }
   func applicationWillTerminate(_ notification: Notification) {
+    NotificationCenter.default.removeObserver(self)
     DistributedNotificationCenter.default().removeObserver(self)
     NSWorkspace.shared.notificationCenter.removeObserver(self)
     curtain.dismiss()

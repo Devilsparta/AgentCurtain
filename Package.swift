@@ -12,7 +12,8 @@ let package = Package(
     targets: [
         .target(name: "AgentCurtainCore"),
         .executableTarget(name: "agent-curtain", dependencies: ["AgentCurtainCore"]),
-        .executableTarget(name: "AgentCurtainApp", dependencies: ["AgentCurtainCore"]),
+        .target(name: "CurtainArt", dependencies: ["AgentCurtainCore"]),
+        .executableTarget(name: "AgentCurtainApp", dependencies: ["AgentCurtainCore", "CurtainArt"]),
         .testTarget(name: "AgentCurtainTests", dependencies: ["AgentCurtainCore"])
     ]
 )

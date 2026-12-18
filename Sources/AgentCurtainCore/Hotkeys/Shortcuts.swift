@@ -1,10 +1,17 @@
 import Foundation
 
-public struct ShortcutConfig: Codable, Equatable {
+public struct CurtainConfig: Codable, Equatable {
   public let enabled: Bool
   public let additional: String?
   public let key: String?
-  public init(enabled: Bool = true, additional: String? = nil, key: String? = nil) {
+  public var theme: Theme
+  public var keep_awake_while_active: Bool
+  public init(
+    enabled: Bool = true, additional: String? = nil, key: String? = nil, theme: Theme = .aurelia,
+    keepAwake: Bool = true
+  ) {
+    self.theme = theme
+    keep_awake_while_active = keepAwake
     self.key = key
     self.enabled = enabled
     self.additional = additional
@@ -14,7 +21,9 @@ public struct ShortcutConfig: Codable, Equatable {
     self.init(
       enabled: try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? true,
       additional: try values.decodeIfPresent(String.self, forKey: .additional),
-      key: try values.decodeIfPresent(String.self, forKey: .key))
+      key: try values.decodeIfPresent(String.self, forKey: .key),
+      theme: try values.decodeIfPresent(Theme.self, forKey: .theme) ?? .aurelia,
+      keepAwake: try values.decodeIfPresent(Bool.self, forKey: .keep_awake_while_active) ?? true)
   }
   public var letters: [String] {
     [(key ?? "L").uppercased()] + (additional.map { [$0.uppercased()] } ?? [])
@@ -33,23 +42,25 @@ public struct ShortcutConfig: Codable, Equatable {
     return self
   }
   public func withEnabled(_ enabled: Bool) -> Self {
-    Self(enabled: enabled, additional: additional, key: key)
+    Self(
+      enabled: enabled, additional: additional, key: key, theme: theme,
+      keepAwake: keep_awake_while_active)
   }
 }
 
 public protocol ConfigStore {
-  func load() throws -> ShortcutConfig
-  func save(_ value: ShortcutConfig) throws
+  func load() throws -> CurtainConfig
+  func save(_ value: CurtainConfig) throws
 }
 public struct FileConfig: ConfigStore {
   private let file = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent(".config/agent-curtain/config.json")
   public init() {}
-  public func load() throws -> ShortcutConfig {
-    guard FileManager.default.fileExists(atPath: file.path) else { return ShortcutConfig() }
-    return try decode(ShortcutConfig.self, Data(contentsOf: file)).validated()
+  public func load() throws -> CurtainConfig {
+    guard FileManager.default.fileExists(atPath: file.path) else { return CurtainConfig() }
+    return try decode(CurtainConfig.self, Data(contentsOf: file)).validated()
   }
-  public func save(_ value: ShortcutConfig) throws {
+  public func save(_ value: CurtainConfig) throws {
     try FileManager.default.createDirectory(
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
       attributes: [.posixPermissions: 0o700])
@@ -68,7 +79,7 @@ public struct HotkeyStatus: Codable {
   public let enabled: Bool
   public let registered: Bool
   public let issue: String?
-  public init(config: ShortcutConfig, registered: Bool, issue: String? = nil) {
+  public init(config: CurtainConfig, registered: Bool, issue: String? = nil) {
     hotkey_hijacked = false
     configured = config.letters.map { "⌃⌘" + $0 }
     enabled = config.enabled
@@ -79,9 +90,9 @@ public struct HotkeyStatus: Codable {
 
 // Only this application's shortcuts are registered. All changes roll back as a group.
 public final class HotkeyManager {
-  private let store: ConfigStore
+  let store: ConfigStore
   private let registry: ShortcutRegistering
-  private var config = ShortcutConfig(enabled: false)
+  private var config = CurtainConfig(enabled: false)
   private var registered = false
   public private(set) var issue: String?
   public init(store: ConfigStore, registry: ShortcutRegistering) {
@@ -91,7 +102,7 @@ public final class HotkeyManager {
   public var status: HotkeyStatus {
     HotkeyStatus(config: config, registered: registered, issue: issue)
   }
-  private func apply(_ value: ShortcutConfig) throws {
+  private func apply(_ value: CurtainConfig) throws {
     unregister()
     if value.enabled {
       do {

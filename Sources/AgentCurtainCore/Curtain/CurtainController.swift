@@ -3,29 +3,34 @@ import Foundation
 public enum CurtainMode: String, Codable { case hidden, privacy, preview }
 
 public protocol CurtainDisplaying: AnyObject {
-  func show(mode: CurtainMode, reason: String?, remaining: Int?) throws
+  func show(mode: CurtainMode, theme: Theme, reason: String?, remaining: Int?) throws
   func countdown(_ seconds: Int)
   func hide()
 }
 
 public struct Request: Codable {
   public enum Action: String, Codable {
-    case status, show, lock, hide, toggle, preview, stop, enableHotkey, restoreHotkey, begin, finish
+    case status, show, lock, hide, toggle, preview, stop, enableHotkey, restoreHotkey, begin,
+      finish, setTheme, setAwake
   }
   public let action: Action
   public let duration: Int?
   public let reason: String?
   public let id: UUID?
   public let keep: Bool?
+  public let theme: Theme?
+  public let keepAwake: Bool?
   public init(
     _ action: Action, duration: Int? = nil, reason: String? = nil, id: UUID? = nil,
-    keep: Bool? = nil
+    keep: Bool? = nil, theme: Theme? = nil, keepAwake: Bool? = nil
   ) {
     self.action = action
     self.duration = duration
     self.reason = reason
     self.id = id
     self.keep = keep
+    self.theme = theme
+    self.keepAwake = keepAwake
   }
   public static func validate(reason: String) throws {
     guard (1...160).contains(reason.count), reason.utf8.count <= 640,
@@ -41,12 +46,19 @@ public struct Reply: Codable {
   public let mode: CurtainMode
   public let shortcuts: HotkeyStatus?
   public let error: CurtainError?
+  public let theme: Theme?
+  public let keepAwake: Bool?
+  public let awakeActive: Bool?
   public init(
-    mode: CurtainMode = .hidden, shortcuts: HotkeyStatus? = nil, error: CurtainError? = nil
+    mode: CurtainMode = .hidden, shortcuts: HotkeyStatus? = nil, error: CurtainError? = nil,
+    theme: Theme? = nil, keepAwake: Bool? = nil, awakeActive: Bool? = nil
   ) {
     self.mode = mode
     self.shortcuts = shortcuts
     self.error = error
+    self.theme = theme
+    self.keepAwake = keepAwake
+    self.awakeActive = awakeActive
   }
 }
 
@@ -60,6 +72,20 @@ public final class CurtainController {
   private let now: () -> TimeInterval
   private var commands = Set<UUID>()
   private var manual = false
+  private let power: DisplaySleepPreventing
+  private var preference: CurtainConfig
+  private var themeOverride: Theme?
+  private var awakeOverride: Bool?
+  public var theme: Theme { themeOverride ?? preference.theme }
+  public var keepAwake: Bool { awakeOverride ?? preference.keep_awake_while_active }
+  private func syncPower() {
+    if mode != .hidden && keepAwake {
+      if !power.active { power.acquire() }
+    } else if power.active {
+      power.release()
+    }
+  }
+  deinit { if power.active { power.release() } }
   private var poweringOff = false
   public var canTerminate: Bool {
     CurtainInteraction.shouldTerminate(
@@ -74,11 +100,14 @@ public final class CurtainController {
   private var seconds: Int? { deadline.map { max(0, Int(ceil($0 - now()))) } }
   public init(
     display: CurtainDisplaying, session: SessionDetecting, hotkeys: HotkeyManager,
+    power: DisplaySleepPreventing,
     now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
   ) {
     self.display = display
     self.session = session
     self.hotkeys = hotkeys
+    self.power = power
+    preference = (try? hotkeys.store.load()) ?? CurtainConfig()
     self.now = now
   }
   public func dismiss() {
@@ -86,6 +115,9 @@ public final class CurtainController {
     mode = .hidden
     commands.removeAll()
     manual = false
+    themeOverride = nil
+    awakeOverride = nil
+    syncPower()
     if visible { display.hide() }
     deadline = nil
     reason = nil
@@ -106,7 +138,7 @@ public final class CurtainController {
       dismiss()
       return
     }
-    do { try display.show(mode: mode, reason: reason, remaining: seconds) } catch {
+    do { try display.show(mode: mode, theme: theme, reason: reason, remaining: seconds) } catch {
       dismiss()
       throw error
     }
@@ -118,6 +150,8 @@ public final class CurtainController {
     }
     guard !stopping && !poweringOff else { throw unavailable }
     if let text = request.reason { try Request.validate(reason: text) }
+    let previousTheme = theme
+    if mode == .hidden { preference = try hotkeys.store.load().validated() }
     if request.action == .preview {
       guard mode != .privacy else {
         throw CurtainError(
@@ -127,6 +161,7 @@ public final class CurtainController {
       guard (1...60).contains(duration) else {
         throw CurtainError("duration", "Expected 1 to 60 seconds.", "Try preview --duration 4.")
       }
+      themeOverride = request.theme
       mode = .preview
       deadline = now() + Double(duration)
     } else {
@@ -134,9 +169,17 @@ public final class CurtainController {
         guard let id = request.id else { throw unavailable }
         commands.insert(id)
       } else {
+        if let selected = request.theme {
+          try saveTheme(selected)
+        }
+        if let override = request.keepAwake { awakeOverride = override }
         manual = true
       }
-      if mode == .privacy { return }
+      themeOverride = nil
+      if mode == .privacy && previousTheme == theme {
+        syncPower()
+        return
+      }
       mode = .privacy
       deadline = nil
     }
@@ -147,6 +190,15 @@ public final class CurtainController {
       throw error
     }
     guard mode != .hidden else { throw unavailable }
+    syncPower()
+  }
+
+  private func saveTheme(_ theme: Theme) throws {
+    var settings = try hotkeys.store.load().validated()
+    settings.theme = theme
+    try hotkeys.store.save(settings)
+    preference = settings
+    themeOverride = nil
   }
 
   public func handle(_ request: Request) -> Reply {
@@ -158,6 +210,21 @@ public final class CurtainController {
             "curtain_dismissed", "The curtain was dismissed.",
             "Wait for the user before restarting.")
         }
+      case .setTheme:
+        guard let theme = request.theme else { throw CurtainError("usage", "Missing theme.") }
+        try saveTheme(theme)
+        try refreshDisplays()
+        syncPower()
+      case .setAwake:
+        guard let value = request.keepAwake else {
+          throw CurtainError("usage", "Missing display preference.")
+        }
+        var settings = try hotkeys.store.load().validated()
+        settings.keep_awake_while_active = value
+        try hotkeys.store.save(settings)
+        preference = settings
+        awakeOverride = nil
+        syncPower()
       case .hide: dismiss()
       case .stop:
         stopping = true
@@ -173,7 +240,9 @@ public final class CurtainController {
           if commands.isEmpty && !manual { dismiss() }
         }
       }
-      return Reply(mode: mode, shortcuts: hotkeys.status)
+      return Reply(
+        mode: mode, shortcuts: hotkeys.status, theme: theme, keepAwake: keepAwake,
+        awakeActive: power.active)
     } catch {
       return Reply(mode: mode, shortcuts: hotkeys.status, error: .wrap(error))
     }

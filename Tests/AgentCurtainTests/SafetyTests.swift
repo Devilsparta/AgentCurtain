@@ -44,14 +44,14 @@ struct SafetyTests {
   }
 
   @Test func customToggleAndSystemReservation() throws {
-    let config = try decode(ShortcutConfig.self, Data(#"{"key":"p"}"#.utf8))
+    let config = try decode(CurtainConfig.self, Data(#"{"key":"p"}"#.utf8))
     let f = Fixture()
     f.store.config = config
     f.manager.start()
     #expect(f.keys.active == ["P"])
     #expect(f.manager.status.configured == ["⌃⌘P"])
-    #expect(throws: CurtainError.self) { try ShortcutConfig(key: "q").validated() }
-    #expect(throws: CurtainError.self) { try ShortcutConfig(additional: "p", key: "P").validated() }
+    #expect(throws: CurtainError.self) { try CurtainConfig(key: "q").validated() }
+    #expect(throws: CurtainError.self) { try CurtainConfig(additional: "p", key: "P").validated() }
   }
 
   @Test func explicitStopOnlyWhileCovered() {
