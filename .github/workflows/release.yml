@@ -1,0 +1,43 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: swift test -Xswiftc -warnings-as-errors
+      - run: ./scripts/build-all.sh
+      - run: ./scripts/smoke.sh
+      - name: Verify the tag and prepare archives
+        run: |
+          version=$(dist/bin/agent-curtain --version)
+          tag="v$version"
+          [[ "$GITHUB_REF_TYPE" != tag || "$GITHUB_REF_NAME" == "$tag" ]]
+          [[ "$(git rev-parse "refs/tags/$tag^{commit}")" == "$GITHUB_SHA" ]]
+          ./scripts/package-release.sh "$version"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Publish verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(dist/release/*.tar.gz dist/release/*.zip dist/release/SHA256SUMS.txt)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --verify-tag --title "AgentCurtain $TAG" \
+              --notes "Apple Silicon, macOS 14+. Ad-hoc signed. Requires an unlocked console. No automatic unlock or system installation."
+          fi
+          gh release view "$TAG" --json assets,isDraft --jq '{draft:.isDraft,files:[.assets[].name]}' |
+            jq -e '.draft == false and (.files | index("SHA256SUMS.txt") != null and any(endswith(".tar.gz")) and any(endswith(".zip")))'
