@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -s) = Darwin && $(uname -m) = arm64 ]] || { echo "Build on an Apple Silicon Mac" >&2; exit 1; }
-swift build -c release
+# Avoid embedding local debug paths or rewriting signed Mach-O link-edit data.
+swift build -c release -debug-info-format none
 products=$(swift build -c release --show-bin-path)
 app=dist/AgentCurtain.app
 version=$(awk -F'"' '/^public let version = / {print $2}' Sources/AgentCurtainCore/Models/CLI.swift)
@@ -14,8 +15,6 @@ install -m 755 "$products/agent-curtain" dist/bin/agent-curtain
 ln -sfn agent-curtain dist/bin/curtain
 install -m 755 "$products/AgentCurtain" "$app/Contents/MacOS/"
 for binary in dist/bin/agent-curtain "$app/Contents/MacOS/AgentCurtain"; do
-  codesign --remove-signature "$binary"
-  xcrun strip -S "$binary"
   if LC_ALL=C grep -aFq "$PWD/" "$binary"; then
     echo "Build path leaked into $binary" >&2
     exit 1
