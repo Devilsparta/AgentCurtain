@@ -12,7 +12,7 @@ struct HotkeyTests {
     f.store.config = ShortcutConfig(additional: "p")
     f.manager.start()
     #expect(f.keys.active == ["L", "P"])
-    #expect(f.manager.status.configured == ["⌃⌥⌘L", "⌃⌥⌘P"])
+    #expect(f.manager.status.configured == ["⌃⌘L", "⌃⌘P"])
     #expect(f.store.writes == 0)
   }
   @Test func togglePreservesAdditional() {
@@ -59,7 +59,10 @@ struct HotkeyTests {
 
 struct CommandTests {
   @Test func commandSurface() throws {
-    for cmd in ["daemon", "start", "stop", "show", "hide", "lock", "status", "doctor", "preview"] {
+    for cmd in [
+      "daemon", "start", "stop", "on", "off", "toggle", "show", "hide", "lock", "status", "doctor",
+      "preview",
+    ] {
       let args = try Arguments([cmd, "--json"])
       #expect(args.command == cmd)
       #expect(args.json)
@@ -76,35 +79,23 @@ struct CommandTests {
       ["preview", "--duration", "-1"], ["preview", "--duration", "61"], ["show", "--reason", "\n"],
       ["exec", "--reason", "reason", "--", "tool"], ["lock", "--reason", "--json"],
       ["hotkey", "restore", "--duration", "1"],
-      ["exec", "--lock-after", "--lock-after", "--", "tool"],
+      ["exec", "--curtain", "--curtain", "--", "tool"],
     ] {
       #expect(throws: CurtainError.self) { try Arguments(argv) }
     }
   }
   @Test func passthroughBoundary() throws {
-    let tail = ["agent-desktop", "--json", "--lock-after", "--", "a b"]
+    let tail = ["agent-desktop", "--json", "--curtain", "--", "a b"]
     let args = try Arguments(["exec", "--"] + tail)
     #expect(!args.json)
     let runner = MockCommand()
     let result = try execute(args, detector: MockDesktop(), runner: runner) { _ in
       Issue.record("Unexpected curtain")
+      return Reply()
     }
     #expect(runner.received == tail)
     #expect(result.exit_code == 37)
     #expect(result.curtain_visible == nil)
-  }
-  @Test func postCommandCurtain() throws {
-    let args = try Arguments(["exec", "--lock-after", "--reason", "Plan", "--", "tool"])
-    let runner = MockCommand()
-    var shown = false
-    let result = try execute(args, detector: MockDesktop(), runner: runner) { reason in
-      #expect(runner.ran)
-      #expect(reason == "Plan")
-      shown = true
-    }
-    #expect(shown)
-    #expect(result.exit_code == 37)
-    #expect(!result.curtain_locked)
   }
   @Test func blockedSession() throws {
     let args = try Arguments(["exec", "--", "tool"])
@@ -112,7 +103,7 @@ struct CommandTests {
     let desk = MockDesktop()
     desk.state = .screenLocked
     #expect(throws: CurtainError.self) {
-      try execute(args, detector: desk, runner: runner) { _ in }
+      try execute(args, detector: desk, runner: runner) { _ in Reply() }
     }
     #expect(!runner.ran)
   }

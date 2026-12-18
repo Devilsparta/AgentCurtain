@@ -57,9 +57,12 @@ final class Fixture {
 final class MockCommand: CommandRunning {
   var ran = false
   var received = [String]()
-  func run(_ args: Arguments) -> Int32 {
+  var during: (() -> Void)?
+  func run(_ args: Arguments, check: () throws -> Void) throws -> Int32 {
     ran = true
     received = args.child
+    during?()
+    try check()
     return 37
   }
 }

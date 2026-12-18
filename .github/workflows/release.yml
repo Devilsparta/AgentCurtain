@@ -37,7 +37,11 @@ jobs:
             gh release upload "$TAG" "${files[@]}" --clobber
           else
             gh release create "$TAG" "${files[@]}" --verify-tag --title "AgentCurtain $TAG" \
-              --notes "Apple Silicon, macOS 14+. Ad-hoc signed. Visual privacy only. Esc or click dismisses the curtain. Use Control-Command-Q for the system lock."
+              --notes "Apple Silicon, macOS 14+. Ad-hoc signed. Visual privacy only. Dismiss with Esc, Control-Command-L or the lower-right exit button. Use Control-Command-Q for the system lock."
           fi
-          gh release view "$TAG" --json assets,isDraft --jq '{draft:.isDraft,files:[.assets[].name]}' |
-            jq -e '.draft == false and (.files | index("SHA256SUMS.txt") != null and any(endswith(".tar.gz")) and any(endswith(".zip")) and any(endswith(".dmg")))'
+          gh release view "$TAG" --json assets,isDraft | jq -e '
+            .isDraft == false and (.assets | length == 4 and all(.size > 0))'
+          check=$(mktemp -d)
+          gh release download "$TAG" --dir "$check"
+          cmp dist/release/SHA256SUMS.txt "$check/SHA256SUMS.txt"
+          (cd "$check" && shasum -a 256 -c SHA256SUMS.txt)

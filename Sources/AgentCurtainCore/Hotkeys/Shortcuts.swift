@@ -3,29 +3,37 @@ import Foundation
 public struct ShortcutConfig: Codable, Equatable {
   public let enabled: Bool
   public let additional: String?
-  public init(enabled: Bool = true, additional: String? = nil) {
+  public let key: String?
+  public init(enabled: Bool = true, additional: String? = nil, key: String? = nil) {
+    self.key = key
     self.enabled = enabled
     self.additional = additional
   }
+  public init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    self.init(
+      enabled: try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? true,
+      additional: try values.decodeIfPresent(String.self, forKey: .additional),
+      key: try values.decodeIfPresent(String.self, forKey: .key))
+  }
   public var letters: [String] {
-    guard let additional else { return ["L"] }
-    return ["L", additional.uppercased()]
+    [(key ?? "L").uppercased()] + (additional.map { [$0.uppercased()] } ?? [])
   }
   public func validated() throws -> Self {
-    if let key = additional {
+    for key in [key, additional].compactMap({ $0 }) {
       guard key.utf8.count == 1, let byte = key.utf8.first,
         (65...90).contains(byte) || (97...122).contains(byte),
-        !["L", "Q"].contains(key.uppercased())
+        key.uppercased() != "Q", Set(letters).count == letters.count
       else {
         throw CurtainError(
-          "invalid_shortcut", "Use one ASCII letter other than L or Q for additional.",
+          "invalid_shortcut", "Use distinct ASCII letters. Q is reserved for macOS.",
           "Check ~/.config/agent-curtain/config.json.")
       }
     }
     return self
   }
   public func withEnabled(_ enabled: Bool) -> Self {
-    Self(enabled: enabled, additional: additional)
+    Self(enabled: enabled, additional: additional, key: key)
   }
 }
 
@@ -62,7 +70,7 @@ public struct HotkeyStatus: Codable {
   public let issue: String?
   public init(config: ShortcutConfig, registered: Bool, issue: String? = nil) {
     hotkey_hijacked = false
-    configured = config.letters.map { "⌃⌥⌘" + $0 }
+    configured = config.letters.map { "⌃⌘" + $0 }
     enabled = config.enabled
     self.registered = registered
     self.issue = issue

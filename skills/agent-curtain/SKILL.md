@@ -1,16 +1,22 @@
 ---
 name: agent-curtain
-description: Use AgentCurtain on macOS to check desktop readiness, preview a dismissible visual cover, or run authorized agent-desktop or Peekaboo commands. Use for visual privacy only. A curtain cannot secure an unattended Mac.
+description: Check macOS desktop readiness and add a dismissible multi-display curtain to authorized agent-desktop, browser or Peekaboo tasks. Use when the user requests visual privacy, an overlay preview or AgentCurtain diagnostics.
 ---
 
 # AgentCurtain
 
-Run `agent-curtain status --json` before an interactive desktop task. Read `data.session`, `data.curtain_visible` and `data.daemon_running`. If the session is locked or off console, stop and have the user return to the Mac. Never ask for their password.
+Read `agent-curtain status --json` before the task. Stop on connection errors, an off-console session or `desktop_available: false`.
 
-Use `agent-curtain exec -- agent-desktop status` to preserve the tool’s output. For Peekaboo use the same separator and the requested command. AgentCurtain does not grant permissions to other tools. Check the tool's own diagnostics.
+| data.state | Next action |
+| --- | --- |
+| unlocked | Run the requested command. Use a curtain only if requested. |
+| curtain_active | Keep the existing curtain. Prefer headless AX or browser CDP. |
+| os_screen_locked | Stop desktop actions and wait for the user to unlock macOS locally. |
 
-For a requested visual preview, use `agent-curtain preview --duration 4`. For a requested ongoing cover, use `agent-curtain show --reason "Review in progress"`. The reason is visible, so omit sensitive details. Verify `data.curtain_visible`. Anyone can dismiss the windows with Esc or a click. Stop if the user dismisses them during work that requires visual privacy. Do not reopen them automatically.
+Check `agent-curtain exec -- agent-desktop status` for tool readiness. The separator preserves the child's own flags and JSON output. For requested visual coverage, run `agent-curtain exec --curtain -- agent-desktop status` or replace the child with the authorized foreground command. Wrap a script for several steps. Add `--keep-curtain` only when the user wants coverage left up. If interrupted, stop work and do not reapply the curtain automatically.
 
-If the user requests visual cover after an authorized command, use `agent-curtain exec --lock-after -- agent-desktop status`. This shows a curtain even after a nonzero exit. It leaves the session unlocked. Only hide a curtain you created for this task when the user wants it removed.
+For an explicit demonstration use `agent-curtain preview --duration 4`. Use `on` and `off` for manual control. Avoid toggling an unknown state. Never dismiss an existing user curtain without permission.
 
-When asked to secure the Mac, explain that the macOS Lock Screen shortcut is Control-Command-Q. Never treat `lock`, `--lock-after` or visible windows as proof of OS authentication. Do not change shortcut preferences without an explicit request.
+An entire-display screenshot may be black. Verify a single-window capture before acting on it. Avoid screen-coordinate clicks under the curtain. AgentCurtain does not grant the automation tool any permissions.
+
+Explain that the overlay leaves the Mac unlocked. Esc with focus, ⌃⌘L or the lower-right exit button dismisses it. The native macOS lock shortcut is ⌃⌘Q. Never treat the CLI alias `lock` as OS authentication.

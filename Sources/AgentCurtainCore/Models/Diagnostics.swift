@@ -1,8 +1,17 @@
 import Foundation
 
+public enum DesktopState: String, Codable {
+  case unlocked
+  case curtainActive = "curtain_active"
+  case osScreenLocked = "os_screen_locked"
+}
+
 public struct StatusReport: Encodable {
   public let version = AgentCurtainCore.version
   public let session: Session
+  public let state: DesktopState?
+  public let desktop_available: Bool
+  public let guidance: String?
   public let os_screen_locked: Bool
   public let curtain_locked = false
   public let curtain_visible: Bool
@@ -22,8 +31,16 @@ public struct StatusReport: Encodable {
     os_screen_locked = self.session == .screenLocked
     accessibility_trusted = permissions.trusted()
     daemon_running = reply != nil
-    mode = reply?.mode ?? .hidden
+    desktop_available = self.session == .unlocked
+    mode = desktop_available ? (reply?.mode ?? .hidden) : .hidden
     curtain_visible = mode != .hidden
+    switch self.session {
+    case .unlocked: state = curtain_visible ? .curtainActive : .unlocked
+    case .screenLocked: state = .osScreenLocked
+    case .offConsole: state = nil
+    }
+    guidance =
+      desktop_available ? nil : "Stop desktop actions until the user returns and unlocks macOS."
     connection_error = connectionError
     if let shortcuts = reply?.shortcuts {
       hotkey = shortcuts

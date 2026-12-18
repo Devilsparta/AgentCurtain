@@ -1,84 +1,99 @@
 # AgentCurtain
 
-[简体中文](README.zh-CN.md) · macOS 14+ · Apple Silicon · MIT
+[简体中文](README.zh-CN.md) · [Download v0.1.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.1.0) · macOS 14+ · Apple Silicon · MIT
 
-A menu bar app and command-line companion for [agent-desktop](https://github.com/vercel-labs/agent-desktop) and [Peekaboo](https://github.com/openclaw/Peekaboo). Press **⌃⌥⌘L** to cover your displays with black windows. Press it again, click a window, or press Esc while the curtain has focus to dismiss it.
+A multi-display privacy curtain for macOS computer-use agents. Press **⌃⌘L** to cover the displays while [agent-desktop](https://github.com/vercel-labs/agent-desktop) works with an app's accessibility tree. Ordinary clicks on the black surface stay in the window and leave it open.
 
-> **Anyone can dismiss a curtain.** Your session remains unlocked. Use **⌃⌘Q** to secure the Mac before leaving it unattended. AgentCurtain leaves this system shortcut alone and never requests a password.
+> **Your Mac remains unlocked.** Anyone can dismiss the curtain. Press **⌃⌘Q** to lock macOS before leaving the computer unattended. AgentCurtain never asks for credentials, changes authentication settings or installs a global input filter.
 
-## Install
+## Install and try
 
-Verify your archive against the matching line in `SHA256SUMS.txt`. Copy `AgentCurtain.app` to Applications or keep it beside the extracted `bin` directory. Open the app to get the menu bar icon. The default packages are ad-hoc signed. If macOS blocks a download, build from source or obtain a trusted notarized build.
+Download the DMG, ZIP or tar.gz and compare its SHA-256 hash with the matching entry in `SHA256SUMS.txt`. Copy `AgentCurtain.app` to Applications and open it. The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit. The published builds are ad-hoc signed and have not been notarized. If Gatekeeper blocks a download, build locally from a reviewed checkout.
 
-For the standalone CLI, add the extracted `bin` directory to PATH. It contains `agent-curtain` and the short alias `curtain`. An additional copy of the CLI lives inside the app. After copying the app to Applications you can use it with:
+The package includes `bin/agent-curtain` and its symlink `bin/curtain`. Keep the app beside `bin` when using the portable layout. If you copied only the app, use the embedded CLI.
 
 ```bash
 export PATH="/Applications/AgentCurtain.app/Contents/MacOS:$PATH"
 agent-curtain status --json
 agent-curtain doctor --json
+agent-curtain preview --duration 4
 ```
 
-## With agent-desktop
+### Getting back to your desktop
 
-Check the session before running a desktop task. Start with a short preview when you want to see the overlay.
+- Press **Esc** when a curtain window has focus.
+- Press **⌃⌘L** again. The registered app shortcut works independently of which window has focus.
+- Move the pointer to the **lower-right corner of any display**. Click **Exit curtain (Esc)** when it fades in. Blank clicks, drags and scrolling do not dismiss the curtain.
+- Use **⌃⌘Q** to enter the real macOS lock screen. The app removes its windows on lock, session switch or sleep. Unlock through macOS as usual.
+- From a terminal use `agent-curtain off` or `agent-curtain stop`.
+
+The curtain windows handle ⌘Q, ⌘W, ⌘H and ⌘M locally to prevent accidental closure. Other apps retain their own shortcuts when focused. The app declines implicit quit while covered and allows explicit Quit, CLI stop and shutdown. A stalled app or system shortcut conflict can affect these exits. They are not an OS security guarantee.
+
+## Pair with agent-desktop
 
 ```bash
-agent-curtain preview --duration 4
 agent-curtain exec -- agent-desktop status
-agent-curtain exec --lock-after --reason "Review complete" -- agent-desktop status
-agent-curtain hide
+agent-curtain exec --curtain -- agent-desktop status
+agent-curtain exec --curtain --keep-curtain -- agent-desktop status
+agent-curtain off
 ```
 
-The CLI checks the console session before running the tool. On a locked or off-console desktop it returns an error. The default path replaces the CLI process and preserves the tool's streams, arguments and exit status. With `--lock-after`, the CLI waits for the tool, then shows a visual curtain even on nonzero exit. A failed curtain request reports an error including the child exit code.
+For a multi-step job wrap a foreground script in a single `exec --curtain`. The command starts after the app reports visible windows. The CLI checks the session and curtain approximately every 200 ms. If coverage is dismissed or the session becomes unavailable, it requests termination of the direct child. Detached descendants may continue. It never reopens a dismissed curtain on its own.
 
-Use the same wrapper with `peekaboo` or a shell tool in Antigravity, Claude Code, Codex or Gemini CLI. Install [the optional skill](skills/agent-curtain/SKILL.md) from a checkout with `npx skills add . --skill agent-curtain` or from GitHub with `npx skills add Devilsparta/AgentCurtain --skill agent-curtain`.
+Concurrent wrappers share coverage. The last wrapper removes the curtain it created, preserving an existing manual curtain. `--keep-curtain` implies `--curtain` and retains coverage after the command returns, including a nonzero exit. A killed CLI may leave a curtain up. Use any exit above.
 
-### What remains visible
+The same CLI works from Antigravity, Claude Code, Codex or Gemini CLI. Install the [optional skill](skills/agent-curtain/SKILL.md) with `npx skills add Devilsparta/AgentCurtain --skill agent-curtain`. Each tool needs its own permissions.
 
-Every display gets a black window with an exit hint. An optional reason appears on the primary display, so keep it brief and non-sensitive. Menus, system UI and higher-level windows can remain visible. Display changes trigger a refresh. If coverage fails the app dismisses the windows and reports the error.
+| Tool or interaction | What to expect under the curtain |
+| --- | --- |
+| agent-desktop headless AX | Accessibility actions may work without moving a pointer. App support and permissions still matter. |
+| Browser CDP / Playwright | Page-level automation usually works independently of desktop window order. |
+| Single-window capture, including some [Peekaboo](https://github.com/openclaw/Peekaboo) modes | May show the selected app. Verify the capture backend, target window and permissions. |
+| Whole-display screenshot or vision agent | May see only the curtain. Avoid blind clicks. |
+| Screen-coordinate clicks or typing | Pointer events land on the curtain. Keyboard events follow focus. |
 
-AgentCurtain uses ordinary AppKit windows. It does not intercept global input, change the Apple menu, prevent screenshots or monitor keystrokes. Desktop tools need their own permissions. A curtain can change focus and appear in screenshots. Window-based accessibility operations may still work, but no continuous remote access is guaranteed. The app never suppresses sleep or system locking.
+## Three states
 
-## Commands
+Read `data.state` from `status --json`. A preview counts as active.
 
-All commands accept `--json` before the child separator.
+| State | curtain_visible | os_screen_locked | Agent behavior |
+| --- | --- | --- | --- |
+| `unlocked` | false | false | Run authorized commands |
+| `curtain_active` | true | false | Prefer AX or CDP |
+| `os_screen_locked` | false | true | Stop desktop work. Ask the user to unlock locally |
+
+If `session` is `off_console`, there is no local desktop state. `desktop_available` is false and execution is refused. Check `connection_error` before relying on app status. The session flag and distributed lock notification are undocumented macOS behavior, so readings are advisory.
+
+## CLI
+
+Place `--json` before the child separator. Every command supports an envelope containing version, command, ok and either data or error.
 
 | Command | Behavior |
 | --- | --- |
-| `start` or `daemon` | Launch the menu bar app on demand and return when ready |
-| `stop` | Dismiss the curtain, release app shortcuts and quit |
-| `show [--reason TEXT]` or `lock [--reason TEXT]` | Show a dismissible curtain, launching the app if needed |
-| `hide` | Dismiss the curtain without quitting |
-| `preview [--duration 4]` | Start a 1–60 second countdown, returning immediately. Does not replace an existing privacy curtain |
-| `status` | Report session, app, shortcuts, accessibility preflight and visual state |
-| `doctor` | Check readiness without prompting for permissions or launching the app |
-| `hotkey status` | Show configured and registered app shortcuts |
-| `hotkey enable` or `hotkey restore` | Enable the app shortcuts or release and disable them |
-| `exec [--lock-after] [--reason TEXT] -- COMMAND ...` | Run a command on the unlocked console, optionally showing the curtain afterward |
+| `start` / `stop` | Launch the menu bar app or close its windows and quit |
+| `on` / `off` / `toggle` | Show, dismiss or switch coverage. `lock` is a visual alias for `on` |
+| `preview [--duration 4]` | Start a 1–60 second demo. An existing privacy curtain is preserved |
+| `status` / `doctor` | Read-only state or checks and next steps. No permission prompts |
+| `hotkey status` / `enable` / `restore` | Inspect, enable or release the app's own shortcuts |
+| `exec [--curtain] [--keep-curtain] -- COMMAND ...` | Check the session before running a command. Plain passthrough replaces the process and checks only on entry |
 
-`curtain_visible` describes app windows. `curtain_locked` and `hotkey_hijacked` are always false. `os_screen_locked` reflects the sampled macOS session flag. Check `session` for `off_console`. Session detection depends on undocumented WindowServer behavior and is advisory.
-
-With `exec --json` the child's stdout goes to stderr. Only the wrapper envelope goes to stdout. A completed command may have a nonzero exit code.
+With `exec --json`, child stdout is routed to stderr so stdout contains just the envelope. Check the child exit code even when `ok` is true.
 
 ```json
-{"version":"0.1.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_locked":false}}
+{"version":"0.1.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
-## Shortcuts and IPC
+## Configuration and limits
 
-The app registers **Control + Option + Command + L** while running. To add a second shortcut with the same modifiers, put this in `~/.config/agent-curtain/config.json` and restart the app.
+To replace L with P, put `{"enabled":true,"key":"P"}` in `~/.config/agent-curtain/config.json` and restart the app. Optionally add `"additional":"K"`. Use distinct ASCII letters at ANSI positions. Modifiers are Control and Command. Q is reserved. Registration conflicts release the shortcut group and appear in diagnostics. No global preferences are edited.
 
-```json
-{"enabled":true,"additional":"P"}
-```
+One opaque AppKit window per display uses the system's [assistive technology high window level](https://developer.apple.com/documentation/appkit/nswindow/level-swift.property) and joins Spaces, including auxiliary full-screen windows. The app rebuilds on display changes. Lower-level application windows normally stay underneath. System UI, higher levels, Spaces transitions and display reconnection can interrupt coverage. A window level cannot guarantee continuous privacy or prevent capture.
 
-Use one ASCII letter other than L or Q. Keys use ANSI positions. A registration conflict rolls back the group and appears in diagnostics. `hotkey restore` preserves the optional letter and disables registration. No global preferences are edited.
-
-The menu app accepts line-delimited JSON requests at `~/.agent-curtain/run/daemon.sock`. Connections require the same user ID. Same-user processes can show or dismiss the curtain. IPC accepts a fixed set of actions and never runs child commands. The CLI launches those locally.
+The local socket at `~/.agent-curtain/run/daemon.sock` accepts bounded JSON messages from the same user ID. Same-user processes can dismiss the curtain. Child commands run in the CLI, never through the socket.
 
 ## Build and verify
 
-Use a Swift 6 toolchain with Xcode installed. If standalone Command Line Tools cannot import Testing, set `DEVELOPER_DIR` for your shell.
+Use Xcode with Swift 6. If standalone Command Line Tools cannot import Testing, select Xcode for the current shell only.
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
@@ -88,6 +103,6 @@ swift test
 ./scripts/package-release.sh 0.1.0
 ```
 
-Tests use protocol doubles for sessions, permissions, windows, shortcut registration, config and command execution. Socket tests use a private temporary directory. Smoke checks run only help, status, doctor and hotkey status.
+Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration and child commands. Socket tests use a private temporary directory. Smoke checks run only help, status and doctor. These checks do not exercise live windows, hotkeys or locking.
 
-Set `APPLE_SIGNING_IDENTITY` for both scripts to sign with a Developer ID identity. Otherwise builds use ad-hoc signatures. Notarization is separate. Packaging creates a DMG, tar.gz, ZIP and checksums under `dist/release`. CI tests pushes and pull requests on macOS 15. Release builds matching version tags or a manually selected tagged commit.
+Set `APPLE_SIGNING_IDENTITY` for both scripts to use a Developer ID identity. Notarization is separate. The macOS 15 workflows test pushes and pull requests, then publish tagged releases with three packages and SHA-256 checksums.

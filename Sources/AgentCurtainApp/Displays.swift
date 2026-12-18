@@ -1,14 +1,119 @@
 import AgentCurtainCore
 import AppKit
 
+private final class ExitButton: NSButton {
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+private final class Surface: NSView {
+  private let exit = ExitButton()
+  private let layout: CoverLayout
+  private(set) var revealed = false
+  private let counter = NSTextField(labelWithString: "")
+  var dismiss: (() -> Void)?
+
+  init(layout: CoverLayout, preview: Bool) {
+    self.layout = layout
+    super.init(frame: CGRect(origin: .zero, size: layout.frame.size))
+    let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+    exit.title = chinese ? "退出黑幕 (Esc)" : "Exit curtain (Esc)"
+    exit.setAccessibilityLabel(exit.title)
+    exit.target = self
+    exit.action = #selector(leave)
+    exit.frame = layout.button
+    exit.isBordered = false
+    exit.font = .systemFont(ofSize: 14, weight: .medium)
+    exit.contentTintColor = .white
+    exit.appearance = NSAppearance(named: .darkAqua)
+    exit.wantsLayer = true
+    exit.layer?.cornerRadius = layout.button.height / 2
+    exit.layer?.backgroundColor = NSColor(white: 0.17, alpha: 1).cgColor
+    exit.layer?.borderColor = NSColor(white: 0.55, alpha: 0.5).cgColor
+    exit.layer?.borderWidth = 0.7
+    exit.alphaValue = 0
+    addSubview(exit)
+    addTrackingArea(
+      NSTrackingArea(
+        rect: layout.corner,
+        options: [.mouseEnteredAndExited, .activeAlways, .enabledDuringMouseDrag], owner: self,
+        userInfo: nil))
+    if preview {
+      counter.textColor = .white
+      counter.font = .monospacedDigitSystemFont(ofSize: 48, weight: .medium)
+      counter.alignment = .center
+      counter.frame = NSRect(x: 0, y: bounds.midY, width: bounds.width, height: 64)
+      let hint = NSTextField(
+        labelWithString: chinese ? "安全预览  ·  按 Esc 退出" : "Preview  ·  Esc to dismiss")
+      hint.alignment = .center
+      hint.textColor = .lightGray
+      hint.font = .systemFont(ofSize: 15, weight: .medium)
+      hint.frame = NSRect(x: 0, y: bounds.midY - 34, width: bounds.width, height: 24)
+      addSubview(counter)
+      addSubview(hint)
+    }
+  }
+  required init?(coder: NSCoder) { nil }
+  @objc private func leave() { dismiss?() }
+  override func mouseEntered(with event: NSEvent) { reveal(true) }
+  override func mouseExited(with event: NSEvent) { reveal(false) }
+  func reveal(_ active: Bool) {
+    guard active != revealed else { return }
+    revealed = active
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.14
+      exit.animator().alphaValue = active ? 0.86 : 0
+    }
+  }
+  func countdown(_ seconds: Int) { counter.stringValue = "\(seconds)s" }
+  func hit(_ point: CGPoint) -> PointerResponse {
+    layout.pointer(at: point, revealed: revealed && exit.alphaValue > 0.1)
+  }
+}
+
 private final class CoverWindow: NSWindow {
   var dismiss: (() -> Void)?
   override var canBecomeKey: Bool { true }
   override func cancelOperation(_ sender: Any?) { dismiss?() }
+
+  private func response(_ event: NSEvent) -> KeyResponse {
+    let modifiers = event.modifierFlags.intersection([
+      .command, .option, .control, .shift, .function,
+    ])
+    return CurtainInteraction.key(
+      escape: event.keyCode == 53,
+      commandOnly: modifiers == .command, character: event.charactersIgnoringModifiers)
+  }
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    switch response(event) {
+    case .consume: return true
+    case .dismiss:
+      dismiss?()
+      return true
+    case .forward: return super.performKeyEquivalent(with: event)
+    }
+  }
+  override func keyDown(with event: NSEvent) {
+    switch response(event) {
+    case .consume: break
+    case .dismiss: dismiss?()
+    case .forward: super.keyDown(with: event)
+    }
+  }
   override func sendEvent(_ event: NSEvent) {
     switch event.type {
-    case .leftMouseDown, .rightMouseDown, .otherMouseDown: dismiss?()
-    case .keyDown where event.keyCode == 53: dismiss?()
+    case .leftMouseDown:
+      if let surface = contentView as? Surface, surface.hit(event.locationInWindow) == .exitButton {
+        super.sendEvent(event)
+      } else if !isKeyWindow {
+        makeKey()
+      }
+    case .rightMouseDown, .otherMouseDown, .rightMouseUp, .otherMouseUp, .scrollWheel,
+      .rightMouseDragged, .otherMouseDragged, .leftMouseDragged:
+      break
+    case .mouseMoved:
+      if let surface = contentView as? Surface {
+        surface.reveal(CoverLayout(frame: frame).corner.contains(event.locationInWindow))
+      }
     default: super.sendEvent(event)
     }
   }
@@ -16,90 +121,54 @@ private final class CoverWindow: NSWindow {
 
 final class Displays: CurtainDisplaying {
   private var windows = [CoverWindow]()
-  private var counters = [NSTextField]()
   private var previousApp: NSRunningApplication?
   var dismiss: (() -> Void)?
 
   func show(mode: CurtainMode, reason: String?, remaining: Int?) throws {
-    let screens = NSScreen.screens
-    guard !screens.isEmpty else { throw CurtainError("no_display", "No display is available.") }
+    let layouts = try CoverLayout.screens(NSScreen.screens.map(\.frame))
     if windows.isEmpty { previousApp = NSWorkspace.shared.frontmostApplication }
     let old = windows
-    counters.removeAll()
-    windows = screens.enumerated().map { index, screen in
+    windows = layouts.map { layout in
       let window = CoverWindow(
-        contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-      window.setFrame(screen.frame, display: false)
+        contentRect: layout.frame, styleMask: .borderless, backing: .buffered, defer: false)
+      window.setFrame(layout.frame, display: false)
       window.backgroundColor = .black
       window.isOpaque = true
       window.isReleasedWhenClosed = false
       window.hasShadow = false
-      window.level = .floating
+      window.canHide = false
+      window.ignoresMouseEvents = false
+      window.acceptsMouseMovedEvents = true
+      window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.assistiveTechHighWindow)))
       window.collectionBehavior = [
         .canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle,
       ]
       window.dismiss = dismiss
-      if let view = window.contentView {
-        let badge = label(
-          "AGENTCURTAIN   /   " + (mode == .preview ? "PREVIEW" : "PRIVACY CURTAIN"), 12, .semibold,
-          .init(srgbRed: 0.53, green: 0.88, blue: 0.79, alpha: 1))
-        let hint = label(
-          "Esc or click to dismiss  ·  Mac is unlocked", 14, .medium, .init(white: 0.8, alpha: 1))
-        let stack = NSStackView(views: [badge, hint])
-        stack.orientation = .vertical
-        stack.spacing = 10
-        stack.alignment = .centerX
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([
-          stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-          stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -56),
-          stack.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -24),
-        ])
-        if index == 0, let reason {
-          let text = label(reason, 18, .medium, .white)
-          text.lineBreakMode = .byTruncatingTail
-          text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-          stack.insertArrangedSubview(text, at: 1)
-          text.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor).isActive = true
-        }
-        if remaining != nil {
-          let counter = label("", 48, .medium, .white)
-          counter.font = .monospacedDigitSystemFont(ofSize: 48, weight: .medium)
-          stack.insertArrangedSubview(counter, at: 1)
-          counters.append(counter)
-        }
-      }
+      let surface = Surface(layout: layout, preview: mode == .preview)
+      surface.dismiss = dismiss
+      window.contentView = surface
       window.orderFrontRegardless()
       return window
     }
     if let remaining { countdown(remaining) }
     NSApp.activate()
     windows.first?.makeKeyAndOrderFront(nil)
-    old.forEach { $0.orderOut(nil) }
+    old.forEach { $0.close() }
     guard windows.allSatisfy({ $0.isVisible }) else {
       throw CurtainError("display_error", "Could not cover every display.")
     }
   }
 
-  private func label(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight, _ color: NSColor)
-    -> NSTextField
-  {
-    let field = NSTextField(labelWithString: text)
-    field.alignment = .center
-    field.textColor = color
-    field.font = .systemFont(ofSize: size, weight: weight)
-    return field
+  func countdown(_ seconds: Int) {
+    windows.forEach { ($0.contentView as? Surface)?.countdown(seconds) }
   }
 
-  func countdown(_ seconds: Int) {
-    for counter in counters { counter.stringValue = "\(seconds)s" }
-  }
   func hide() {
-    windows.forEach { $0.orderOut(nil) }
+    windows.forEach { $0.close() }
     windows.removeAll()
-    counters.removeAll()
-    if NSApp.isActive { previousApp?.activate(options: []) }
+    if NSApp.isActive && LiveSessionDetector().current() == .unlocked {
+      previousApp?.activate(options: [])
+    }
     previousApp = nil
   }
 }

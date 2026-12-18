@@ -10,15 +10,22 @@ public protocol CurtainDisplaying: AnyObject {
 
 public struct Request: Codable {
   public enum Action: String, Codable {
-    case status, show, lock, hide, preview, stop, enableHotkey, restoreHotkey
+    case status, show, lock, hide, toggle, preview, stop, enableHotkey, restoreHotkey, begin, finish
   }
   public let action: Action
   public let duration: Int?
   public let reason: String?
-  public init(_ action: Action, duration: Int? = nil, reason: String? = nil) {
+  public let id: UUID?
+  public let keep: Bool?
+  public init(
+    _ action: Action, duration: Int? = nil, reason: String? = nil, id: UUID? = nil,
+    keep: Bool? = nil
+  ) {
     self.action = action
     self.duration = duration
     self.reason = reason
+    self.id = id
+    self.keep = keep
   }
   public static func validate(reason: String) throws {
     guard (1...160).contains(reason.count), reason.utf8.count <= 640,
@@ -51,6 +58,17 @@ public final class CurtainController {
   private let session: SessionDetecting
   private let hotkeys: HotkeyManager
   private let now: () -> TimeInterval
+  private var commands = Set<UUID>()
+  private var manual = false
+  private var poweringOff = false
+  public var canTerminate: Bool {
+    CurtainInteraction.shouldTerminate(
+      visible: mode != .hidden, explicit: stopping, powerOff: poweringOff)
+  }
+  public func sessionChanged(_ event: SessionEvent) {
+    if event == .powerOff { poweringOff = true }
+    dismiss()
+  }
   private var deadline: TimeInterval?
   private var reason: String?
   private var seconds: Int? { deadline.map { max(0, Int(ceil($0 - now()))) } }
@@ -64,8 +82,11 @@ public final class CurtainController {
     self.now = now
   }
   public func dismiss() {
-    if mode != .hidden { display.hide() }
+    let visible = mode != .hidden
     mode = .hidden
+    commands.removeAll()
+    manual = false
+    if visible { display.hide() }
     deadline = nil
     reason = nil
   }
@@ -81,42 +102,76 @@ public final class CurtainController {
   }
   public func refreshDisplays() throws {
     guard mode != .hidden else { return }
+    guard session.current() == .unlocked else {
+      dismiss()
+      return
+    }
     do { try display.show(mode: mode, reason: reason, remaining: seconds) } catch {
       dismiss()
       throw error
     }
   }
+  private func begin(_ request: Request) throws {
+    do { try requireDesktop(session) } catch {
+      dismiss()
+      throw error
+    }
+    guard !stopping && !poweringOff else { throw unavailable }
+    if let text = request.reason { try Request.validate(reason: text) }
+    if request.action == .preview {
+      guard mode != .privacy else {
+        throw CurtainError(
+          "already_visible", "The curtain is already visible.", "Dismiss it first.")
+      }
+      let duration = request.duration ?? 4
+      guard (1...60).contains(duration) else {
+        throw CurtainError("duration", "Expected 1 to 60 seconds.", "Try preview --duration 4.")
+      }
+      mode = .preview
+      deadline = now() + Double(duration)
+    } else {
+      if request.action == .begin {
+        guard let id = request.id else { throw unavailable }
+        commands.insert(id)
+      } else {
+        manual = true
+      }
+      if mode == .privacy { return }
+      mode = .privacy
+      deadline = nil
+    }
+    reason = request.reason
+    try refreshDisplays()
+    do { try requireDesktop(session) } catch {
+      dismiss()
+      throw error
+    }
+    guard mode != .hidden else { throw unavailable }
+  }
+
   public func handle(_ request: Request) -> Reply {
     do {
       switch request.action {
-      case .status: break
+      case .status:
+        if let id = request.id, !commands.contains(id) {
+          throw CurtainError(
+            "curtain_dismissed", "The curtain was dismissed.",
+            "Wait for the user before restarting.")
+        }
       case .hide: dismiss()
       case .stop:
+        stopping = true
         dismiss()
         hotkeys.unregister()
-        stopping = true
       case .enableHotkey, .restoreHotkey:
         try hotkeys.setEnabled(request.action == .enableHotkey)
-      case .lock, .show, .preview:
-        try requireDesktop(session)
-        if let text = request.reason { try Request.validate(reason: text) }
-        if request.action == .preview {
-          guard mode != .privacy else {
-            throw CurtainError(
-              "already_visible", "The curtain is already visible.", "Dismiss it first.")
-          }
-          let duration = request.duration ?? 4
-          guard (1...60).contains(duration) else {
-            throw CurtainError("duration", "Expected 1 to 60 seconds.", "Try preview --duration 4.")
-          }
-          mode = .preview
-          deadline = now() + Double(duration)
-        } else {
-          mode = .privacy
-          deadline = nil
+      case .toggle where mode != .hidden: dismiss()
+      case .lock, .show, .preview, .toggle, .begin: try begin(request)
+      case .finish:
+        if let id = request.id, commands.remove(id) != nil {
+          if request.keep == true { manual = true }
+          if commands.isEmpty && !manual { dismiss() }
         }
-        reason = request.reason
-        try refreshDisplays()
       }
       return Reply(mode: mode, shortcuts: hotkeys.status)
     } catch {

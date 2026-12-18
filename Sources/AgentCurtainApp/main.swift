@@ -37,6 +37,19 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     displays.dismiss = { [weak self] in self?.perform(.hide) }
     registry.toggle = { [weak self] in self?.toggle() }
+    DistributedNotificationCenter.default().addObserver(
+      self, selector: #selector(locked(_:)),
+      name: Notification.Name(SessionEvent.screenLocked.rawValue), object: nil,
+      suspensionBehavior: .deliverImmediately)
+    let center = NSWorkspace.shared.notificationCenter
+    center.addObserver(
+      self, selector: #selector(inactive(_:)), name: NSWorkspace.sessionDidResignActiveNotification,
+      object: nil)
+    center.addObserver(
+      self, selector: #selector(sleeping(_:)), name: NSWorkspace.willSleepNotification, object: nil)
+    center.addObserver(
+      self, selector: #selector(shutdown(_:)), name: NSWorkspace.willPowerOffNotification,
+      object: nil)
     shortcuts.start()
     let menu = NSMenu()
     menu.delegate = self
@@ -73,7 +86,10 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     let title =
       curtain.mode == .hidden ? tr("Show curtain", "显示隐私遮罩") : tr("Dismiss curtain", "收起遮罩")
-    _ = add(title + (shortcuts.status.registered ? "     ⌃⌥⌘L" : ""), #selector(toggle))
+    let label =
+      shortcuts.status.registered
+      ? "     " + shortcuts.status.configured.joined(separator: "  ") : ""
+    _ = add(title + label, #selector(toggle))
     _ = add(tr("Preview for 4 seconds", "预览 4 秒"), #selector(preview))
     menu.addItem(.separator())
     let shortcut = add(tr("Enable app shortcuts", "启用应用快捷键"), #selector(changeShortcut))
@@ -86,14 +102,32 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func perform(_ action: Request.Action) {
     let reply = curtain.handle(Request(action))
     update()
-    if let error = reply.error { alert(error.message) }
+    if let error = reply.error, curtain.mode == .hidden,
+      LiveSessionDetector().current() == .unlocked
+    {
+      alert(error.message)
+    }
   }
-  @objc private func toggle() { perform(curtain.mode == .hidden ? .show : .hide) }
+  @objc private func toggle() { perform(.toggle) }
+  private func sessionChanged(_ event: SessionEvent) {
+    curtain.sessionChanged(event)
+    update()
+  }
+  @objc private func locked(_ note: Notification) { sessionChanged(.screenLocked) }
+  @objc private func inactive(_ note: Notification) { sessionChanged(.inactive) }
+  @objc private func sleeping(_ note: Notification) { sessionChanged(.sleep) }
+  @objc private func shutdown(_ note: Notification) { sessionChanged(.powerOff) }
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    curtain.canTerminate ? .terminateNow : .terminateCancel
+  }
   @objc private func preview() { perform(.preview) }
   @objc private func changeShortcut() {
     perform(shortcuts.status.registered ? .restoreHotkey : .enableHotkey)
   }
-  @objc private func quit() { NSApp.terminate(nil) }
+  @objc private func quit() {
+    perform(.stop)
+    NSApp.terminate(nil)
+  }
   @objc private func diagnose() {
     let status = shortcuts.status
     let keys =
@@ -119,6 +153,8 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     do { try curtain.refreshDisplays() } catch { alert(CurtainError.wrap(error).message) }
   }
   func applicationWillTerminate(_ notification: Notification) {
+    DistributedNotificationCenter.default().removeObserver(self)
+    NSWorkspace.shared.notificationCenter.removeObserver(self)
     curtain.dismiss()
     shortcuts.unregister()
     server = nil

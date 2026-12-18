@@ -3,7 +3,7 @@ import Foundation
 
 public enum Session: String, Codable {
   case unlocked
-  case screenLocked = "screen_locked"
+  case screenLocked = "os_screen_locked"
   case offConsole = "off_console"
 
   public static func classify(console: Bool, loggedIn: Bool, locked: Bool?) -> Self {

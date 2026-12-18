@@ -77,7 +77,7 @@ do {
   case "hotkey status": try printResult(readStatus().hotkey, args: args)
   case "start", "daemon":
     try printResult(diagnostics(try ensureRunning()), args: args)
-  case "stop", "hide":
+  case "stop", "hide", "off":
     let action: Request.Action = args.command == "stop" ? .stop : .hide
     do {
       let reply = try client.call(Request(action))
@@ -95,15 +95,16 @@ do {
       try store.save(store.load().withEnabled(false))
       try printResult(diagnostics().hotkey, args: args)
     }
-  case "show", "lock", "preview":
+  case "on", "show", "lock", "preview", "toggle":
     let action: Request.Action =
-      args.command == "preview" ? .preview : (args.command == "lock" ? .lock : .show)
+      Request.Action(rawValue: args.command) ?? .show
     let reply = try present(
       Request(action, duration: action == .preview ? args.seconds : nil, reason: args.reason))
     try printResult(diagnostics(reply), args: args)
   case "exec":
-    let result = try execute(args, detector: detector) { text in
-      _ = try present(Request(.show, reason: text))
+    let result = try execute(args, detector: detector) { request in
+      if request.action == .begin { return try present(request) }
+      return try client.call(request)
     }
     if args.json { try printResult(result, args: args) }
     exit(result.exit_code)

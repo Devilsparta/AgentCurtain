@@ -39,11 +39,11 @@ final class CarbonShortcuts: ShortcutRegistering {
     let id = EventHotKeyID(signature: signature, id: UInt32(refs.count + 1))
     guard handler != nil, let key = codes[letter],
       RegisterEventHotKey(
-        UInt32(key), UInt32(controlKey | optionKey | cmdKey), id,
+        UInt32(key), UInt32(controlKey | cmdKey), id,
         GetApplicationEventTarget(), 0, &ref) == noErr, let ref
     else {
       throw CurtainError(
-        "shortcut_unavailable", "Cannot register ⌃⌥⌘\(letter).",
+        "shortcut_unavailable", "Cannot register ⌃⌘\(letter).",
         "Check for conflicts with other apps.")
     }
     refs.append(ref)

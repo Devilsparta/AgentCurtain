@@ -5,22 +5,23 @@ public struct Arguments {
     AgentCurtain 0.1.0 • macOS 14+
     Usage: agent-curtain <command> [--json]
       start | daemon | stop
-      show [--reason TEXT] | hide
-      lock [--reason TEXT]                 alias for show, visual privacy only
+      on | off | toggle
+      lock                                  alias for on, visual privacy only
       preview [--duration 4]
       status | doctor
-      hotkey status | enable | restore     app shortcuts only (⌃⌥⌘L)
-      exec [--lock-after] [--reason TEXT] [--json] -- COMMAND [ARG...]
+      hotkey status | enable | restore     app shortcuts only (⌃⌘L)
+      exec [--curtain] [--keep-curtain] [--json] -- COMMAND [ARG...]
       --help
 
-    Esc or click dismisses the curtain. Anyone can dismiss it.
-    --lock-after shows the curtain. Use Control-Command-Q to lock macOS.
+    Dismiss with Esc, the app shortcut, off or the lower-right exit button.
+    A curtain is visual privacy only. Use Control-Command-Q to lock macOS.
     """
   public let command: String
   public let json: Bool
   public private(set) var seconds = 4
   public private(set) var reason: String?
-  public private(set) var lockAfter = false
+  public private(set) var curtain = false
+  public private(set) var keepCurtain = false
   public let child: [String]
 
   public static func header(_ args: [String]) -> (String, Bool) {
@@ -42,12 +43,12 @@ public struct Arguments {
     }
     var allowed: Set<String>
     switch command {
-    case "--help", "help", "doctor", "status", "start", "daemon", "stop", "hide",
+    case "--help", "help", "doctor", "status", "start", "daemon", "stop", "hide", "off", "toggle",
       "hotkey status", "hotkey enable", "hotkey restore":
       allowed = []
     case "preview": allowed = ["--duration"]
-    case "exec": allowed = ["--lock-after", "--reason"]
-    case "show", "lock": allowed = ["--reason"]
+    case "exec": allowed = ["--curtain", "--keep-curtain"]
+    case "on", "show", "lock": allowed = ["--reason"]
     default: throw usage("Unknown command.")
     }
     if command == "exec" {
@@ -58,7 +59,10 @@ public struct Arguments {
     while let option = flags.popFirst() {
       guard allowed.remove(option) != nil else { throw usage("Unexpected or repeated option.") }
       switch option {
-      case "--lock-after": lockAfter = true
+      case "--curtain": curtain = true
+      case "--keep-curtain":
+        keepCurtain = true
+        curtain = true
       case "--duration":
         guard let value = flags.popFirst(), let n = Int(value), (1...60).contains(n) else {
           throw usage("Expected 1 to 60 seconds.")
@@ -71,9 +75,6 @@ public struct Arguments {
         try Request.validate(reason: value)
         reason = value
       }
-    }
-    if command == "exec", reason != nil, !lockAfter {
-      throw usage("--reason requires --lock-after.")
     }
   }
 }
