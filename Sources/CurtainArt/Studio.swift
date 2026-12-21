@@ -146,6 +146,7 @@ final class Studio {
 
   func assemble(_ theme: Theme, aspect: CGFloat) {
     let sky = theme == .aurelia
+    let daylight = sky || theme == .yunagi
     let root = scene.rootNode
     root.addChildNode(model)
     root.addChildNode(pivot)
@@ -169,18 +170,29 @@ final class Studio {
     camera.position = V(0, sky ? 4.9 : 6.0, sky ? 17.8 : 18.6)
     camera.look(at: pivot.position)
     scene.background.contents = Panorama.sky(theme, aspect: aspect)
-    scene.lightingEnvironment.contents = Panorama.studio(sky)
-    scene.lightingEnvironment.intensity = sky ? 0.48 : 0.36
-    scene.fogStartDistance = sky ? 19.0 : 22.3
-    scene.fogEndDistance = sky ? 32 : 35
-    scene.fogColor = color(sky ? 0x73acf5 : 0xd2858c)
-    lamp(.ambient, sky ? 0xb8dfff : 0xffccb6, sky ? 105 : 95, V(0, 0, 0))
-    lamp(
-      .directional, sky ? 0xffdda1 : 0xffaf6b, sky ? 780 : 850, V(-8, sky ? 10 : 5, 5), shadow: true
-    )
-    lamp(.directional, sky ? 0x7fb9ff : 0x938aff, 265, V(7, 5, 4))
-    lamp(.directional, sky ? 0xffc4af : 0xff7540, 890, V(1, 4, -7))
-    if sky { aurelia() } else { yunagi() }
+    scene.lightingEnvironment.contents = Panorama.studio(theme != .yunagi)
+    if daylight {
+      scene.lightingEnvironment.intensity = sky ? 0.48 : 0.36
+      scene.fogStartDistance = sky ? 19.0 : 22.3
+      scene.fogEndDistance = sky ? 32 : 35
+      scene.fogColor = color(sky ? 0x73acf5 : 0xd2858c)
+      lamp(.ambient, sky ? 0xb8dfff : 0xffccb6, sky ? 105 : 95, V(0, 0, 0))
+      lamp(
+        .directional, sky ? 0xffdda1 : 0xffaf6b, sky ? 780 : 850, V(-8, sky ? 10 : 5, 5),
+        shadow: true
+      )
+      lamp(.directional, sky ? 0x7fb9ff : 0x938aff, 265, V(7, 5, 4))
+      lamp(.directional, sky ? 0xffc4af : 0xff7540, 890, V(1, 4, -7))
+      if sky { aurelia() } else { yunagi() }
+    } else {
+      switch theme {
+      case .kyoto: kyoto()
+      case .solaris: solaris()
+      case .aurora: aurora()
+      case .cyber: cyber()
+      default: return
+      }
+    }
     // Attach and flush transforms before batching, so nested local origins are preserved.
     model.addChildNode(fixed)
     SCNTransaction.flush()
@@ -188,7 +200,12 @@ final class Studio {
     fixed.removeFromParentNode()
     model.addChildNode(batch)
     motions.append { [pivot, model] t in
-      pivot.eulerAngles.y = t * tau / (sky ? 56 : 60)
+      switch theme {
+      case .kyoto, .aurora: pivot.eulerAngles.y = 0.74 * sin(t * tau / 76 - 0.35)
+      case .solaris: pivot.eulerAngles.y = 1.52 + t * tau / 95
+      case .cyber: pivot.eulerAngles.y = 0.36 + t * tau / 66
+      default: pivot.eulerAngles.y = t * tau / (sky ? 56 : 60)
+      }
       if sky { model.position.y = sin(t * 0.68) * 0.075 }
     }
   }

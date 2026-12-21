@@ -1,6 +1,6 @@
 # AgentCurtain
 
-[English](README.md) · [下载 v0.2.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.2.0) · macOS 14 及以上版本 · Apple Silicon · MIT
+[English](README.md) · [下载 v0.3.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.0) · macOS 14 及以上版本 · Apple Silicon · MIT
 
 面向 macOS 桌面 Agent 的多屏隐私幕布。按 **⌃⌘L** 遮住所有显示器，让 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 通过辅助功能树操作应用。落在幕布空白处的普通点击由窗口接收，不会关闭幕布。
 
@@ -19,7 +19,7 @@ agent-curtain doctor --json
 agent-curtain preview --duration 4
 ```
 
-## v0.2.0 幕布主题
+## v0.3.0 幕布主题
 
 从菜单栏的**幕布主题**子菜单选择，或直接使用 CLI。
 
@@ -27,17 +27,28 @@ agent-curtain preview --duration 4
 | --- | --- |
 | `aurelia` 云穹浮空城（默认） | 白瓷浮岛、水晶尖塔、花园、磁悬浮列车和反向公转的光环，镜头约 56 秒环绕一周 |
 | `yunagi` 夕凪海滨町 | 暮色中的坡道小町，电车沿海堤缓行，灯塔旋转，海面泛起暖色波光，镜头约 60 秒环绕一周 |
+| `kyoto` 雨夜禅庭 | 雾山月色下，茶室与石灯笼照亮朱桥，锦鲤游过雨滴泛起的涟漪 |
+| `solaris` 黄金星象仪 | 黄铜刻度环反向旋转，四颗行星和一颗小卫星围绕发光的恒星运行 |
+| `aurora` 极光冰屿 | 极光丝带在雪峰上方起伏，林间木屋和栈道映亮冰湖 |
+| `cyber` 霓虹雨塔 | 雨夜霓虹映上街道，车流沿两层高架和空中航线巡航 |
+| `random` 随机轮换 | 每次开启时从六个 3D 世界中抽取一个，跳过上一次显示的主题，永远不会抽到纯黑 |
 | `minimal` 极简纯黑 | 所有显示器纯黑，不创建 SceneKit 视图或运行动画循环 |
 
 ```bash
 agent-curtain theme
-agent-curtain preview --duration 5 --theme yunagi
-agent-curtain theme minimal
-agent-curtain on --theme aurelia --no-keep-awake
+agent-curtain preview --duration 5 --theme solaris
+agent-curtain on --theme kyoto --no-keep-awake
+agent-curtain off
+agent-curtain theme random
+agent-curtain on
 agent-curtain off
 ```
 
 `theme 名称`、菜单栏选择和 `on --theme 名称` 都会保存主题。预览指定的主题只在本次演示期间有效。升级时请先退出旧菜单栏应用再打开新版本，既有快捷键配置会保留。
+
+`agent-curtain theme random` 会保存随机轮换偏好。用 **⌃⌘L** 开启幕布、执行 `on` 或随机预览时都会重新抽取。查询状态、重新接入显示器或加入已开启的任务不会重新抽取。
+
+`status --json` 中的 `data.theme` 是保存的偏好。`data.active_theme` 是实际选中的场景，收起后仍显示最近一次结果。菜单栏应用重启后，首次开启前该字段为 `null`。请用 `data.curtain_visible` 判断幕布是否可见。
 
 主屏使用原生 SceneKit 与 Metal，开启 4 倍多重采样抗锯齿。Swift 几何模型、物理材质、Core Graphics 贴图和 HDR 泛光均在本机生成，不依赖外部美术资源。透明输入层隔开了指针和镜头，拖拽不会旋转模型。副屏只显示同色系渐变。主屏在模型加载期间或 Metal 不可用时也显示渐变。默认目标帧率为 60 fps，低电量模式下为 30 fps。开启“减弱动态效果”后改用静态构图。
 
@@ -45,7 +56,7 @@ agent-curtain off
 
 此选项默认开启，预览和极简纯黑主题也适用。菜单栏开关会保存偏好，`on --no-keep-awake` 只对本次幕布生效。应用只在幕布显示期间申请[防止显示器因空闲休眠的断言](https://developer.apple.com/documentation/iokit/kiopmassertiontypepreventuseridledisplaysleep)，可能增加耗电。主动锁屏、合盖睡眠和系统安全策略仍然有效。收起幕布、锁屏、睡眠、切换会话或退出时，应用释放自己持有的断言。
 
-用 `agent-curtain status --json` 查看当前主题 `data.theme`、本次偏好 `data.keep_awake_while_active` 和实际持有状态 `data.keep_awake_active`。若申请失败，幕布仍显示，`doctor` 会报告问题。
+用 `agent-curtain status --json` 查看配置主题 `data.theme`、本次偏好 `data.keep_awake_while_active` 和实际持有状态 `data.keep_awake_active`。若申请失败，幕布仍显示，`doctor` 会报告问题。
 
 以下配置选择夕凪，并允许显示器按系统空闲设置休眠。直接编辑 `~/.config/agent-curtain/config.json` 后请重启应用。
 
@@ -117,7 +128,7 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 使用 `exec --json` 时，子进程标准输出会转到标准错误，标准输出只保留一份 JSON。即使 `ok` 为真也应检查子进程退出码。
 
 ```json
-{"version":"0.2.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.3.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## 配置与限制
@@ -137,7 +148,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.2.0
+./scripts/package-release.sh 0.3.0
 ```
 
 单元测试用协议替身模拟窗口、会话、权限、快捷键、配置、电源断言和子进程。套接字测试使用私有临时目录。冒烟测试仅查询帮助、状态和诊断，不启动真实幕布、注册快捷键或锁屏。

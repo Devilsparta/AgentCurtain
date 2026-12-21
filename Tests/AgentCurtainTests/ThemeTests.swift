@@ -1,4 +1,6 @@
+import CurtainArt
 import Foundation
+import SceneKit
 import Testing
 
 @testable import AgentCurtainCore
@@ -11,7 +13,10 @@ struct ThemeTests {
     #expect(old.keep_awake_while_active)
     #expect(old.letters == ["P", "K"])
     #expect(!old.enabled)
-    #expect(Theme.allCases.map(\.rawValue) == ["aurelia", "yunagi", "minimal"])
+    #expect(
+      Theme.allCases.map(\.rawValue) == [
+        "aurelia", "yunagi", "kyoto", "solaris", "aurora", "cyber", "minimal", "random",
+      ])
   }
   @Test(arguments: Theme.allCases) func configRoundtrip(_ theme: Theme) throws {
     let value = CurtainConfig(additional: "T", key: "P", theme: theme, keepAwake: false)
@@ -23,13 +28,110 @@ struct ThemeTests {
     #expect(f.store.config.theme == theme)
     #expect(!f.store.config.keep_awake_while_active)
     #expect(f.controller.handle(Request(.show)).theme == theme)
-    #expect(f.desktop.theme == theme)
+    if theme == .random {
+      let selected = try #require(f.desktop.theme)
+      #expect(Theme.scenes.contains(selected))
+    } else {
+      #expect(f.desktop.theme == theme)
+    }
   }
+  @Test func rotationExcludesLastAndMinimal() {
+    #expect(Theme.scenes == [.aurelia, .yunagi, .kyoto, .solaris, .aurora, .cyber])
+    var previous: Theme?
+    for i in 0..<50 {
+      let next = Theme.random.resolved(after: previous) { i % $0 }
+      #expect(Theme.scenes.contains(next))
+      #expect(previous != next)
+      previous = next
+    }
+    for excluded in Theme.scenes {
+      let options = (0..<5).map { index in Theme.random.resolved(after: excluded) { _ in index } }
+      #expect(options == Theme.scenes.filter { $0 != excluded })
+    }
+  }
+
+  @Test func rotationLifecycle() throws {
+    let f = Fixture()
+    let initial = f.controller.handle(Request(.setTheme, theme: .random))
+    #expect(initial.activeTheme == nil)
+    let first = try #require(f.controller.handle(Request(.toggle)).activeTheme)
+    #expect(f.desktop.theme == first)
+    try f.controller.refreshDisplays()
+    #expect(f.desktop.theme == first)
+    let id = UUID()
+    #expect(f.controller.handle(Request(.begin, id: id)).activeTheme == first)
+    #expect(f.controller.handle(Request(.finish, id: id)).activeTheme == first)
+    let second = try #require(f.controller.handle(Request(.show)).activeTheme)
+    #expect(second != first)
+    #expect(f.controller.handle(Request(.toggle)).activeTheme == second)
+    let third = try #require(f.controller.handle(Request(.toggle)).activeTheme)
+    #expect(third != second)
+    #expect(f.store.config.theme == .random)
+    f.controller.dismiss()
+    f.desktop.broken = true
+    #expect(f.controller.handle(Request(.show)).error != nil)
+    #expect(f.controller.handle(Request(.status)).activeTheme == third)
+    #expect(!f.power.active)
+  }
+
+  @Test func activeThemeJSON() throws {
+    let f = Fixture()
+    func report() throws -> [String: Any] {
+      let status = StatusReport(
+        session: f.desktop, permissions: f.desktop, store: f.store,
+        reply: f.controller.handle(Request(.status)))
+      return try #require(JSONSerialization.jsonObject(with: encode(status)) as? [String: Any])
+    }
+    #expect(try report()["active_theme"] is NSNull)
+    _ = f.controller.handle(Request(.show, theme: .kyoto))
+    f.controller.dismiss()
+    let preview = f.controller.handle(Request(.preview, theme: .random))
+    let actual = try #require(preview.activeTheme)
+    #expect(actual != .kyoto && Theme.scenes.contains(actual))
+    #expect(try report()["theme"] as? String == "kyoto")
+    #expect(try report()["active_theme"] as? String == actual.rawValue)
+    f.controller.dismiss()
+    #expect(try report()["active_theme"] as? String == actual.rawValue)
+    _ = f.controller.handle(Request(.show, theme: .random))
+    #expect(try report()["theme"] as? String == "random")
+    #expect(try report()["active_theme"] as? String == f.desktop.theme?.rawValue)
+    #expect(f.desktop.theme != actual)
+  }
+
+  @Test func scenesAndGradients() {
+    var gradients = Set<[String]>()
+    for theme in Theme.scenes {
+      autoreleasepool {
+        let palette = Panorama.palette(theme)
+        #expect(palette.count >= 3)
+        gradients.insert(palette.map { $0.description })
+        let world = Diorama(theme: theme, aspect: 16.0 / 9)
+        #expect(world.camera.camera?.wantsHDR == true)
+        let nodes = world.scene.rootNode.childNodes { _, _ in true }
+        #expect(nodes.contains { ($0.geometry?.elementCount ?? 0) > 0 })
+        #expect(nodes.filter { ($0.light?.intensity ?? 0) > 0 }.count >= 3)
+        let models = nodes.filter { $0.geometry != nil }
+        let before = models.map(\.simdWorldTransform)
+        let origin = world.camera.simdWorldTransform
+        world.pose(at: 4.25)
+        #expect(world.camera.simdWorldTransform != origin)
+        #expect(zip(before, models).contains { $0.0 != $0.1.simdWorldTransform })
+      }
+    }
+    #expect(gradients.count == 6)
+  }
+
   @Test func cli() throws {
     let args = try Arguments(["on", "--no-keep-awake", "--theme", "aurelia", "--json"])
     #expect(args.noKeepAwake && args.json)
     #expect(args.theme == .aurelia)
     #expect(try Arguments(["theme"]).theme == nil)
+    for theme in Theme.allCases {
+      #expect(try Arguments(["theme", theme.rawValue]).theme == theme)
+      #expect(try Arguments(["on", "--theme", theme.rawValue]).theme == theme)
+      #expect(
+        try Arguments(["preview", "--duration", "5", "--theme", theme.rawValue]).theme == theme)
+    }
     #expect(try Arguments(["theme", "minimal", "--json"]).theme == .minimal)
     let preview = try Arguments(["preview", "--duration", "5", "--theme", "yunagi"])
     #expect(preview.theme == .yunagi && preview.seconds == 5)
@@ -118,6 +220,7 @@ struct ThemeTests {
         session: f.desktop, permissions: f.desktop, store: f.store, reply: change)
       let json = try #require(JSONSerialization.jsonObject(with: encode(report)) as? [String: Any])
       #expect(json["theme"] as? String == "yunagi")
+      #expect(json["active_theme"] as? String == "yunagi")
       #expect(json["keep_awake_active"] as? Bool == true)
       let stop = try client.call(Request(.stop))
       #expect(stop.awakeActive == false)

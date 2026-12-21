@@ -1,7 +1,7 @@
 import AgentCurtainCore
 import SceneKit
 
-private func image(_ width: Int, _ height: Int, _ draw: (CGContext, CGFloat, CGFloat) -> Void)
+func image(_ width: Int, _ height: Int, _ draw: (CGContext, CGFloat, CGFloat) -> Void)
   -> CGImage
 {
   let c = CGContext(
@@ -15,7 +15,7 @@ private func image(_ width: Int, _ height: Int, _ draw: (CGContext, CGFloat, CGF
 }
 
 extension CGContext {
-  fileprivate func ramp(_ colors: [Int], _ stops: [CGFloat], _ h: CGFloat) {
+  func ramp(_ colors: [Int], _ stops: [CGFloat], _ h: CGFloat) {
     let gradient = CGGradient(
       colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
       colors: colors.map { color($0).cgColor } as CFArray, locations: stops)!
@@ -23,7 +23,7 @@ extension CGContext {
       gradient, start: .zero, end: CGPoint(x: 0, y: h), options: [.drawsAfterEndLocation])
   }
 
-  fileprivate func haze(
+  func haze(
     _ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ hex: Int, _ a: CGFloat
   ) {
     saveGState()
@@ -38,7 +38,7 @@ extension CGContext {
     restoreGState()
   }
 
-  fileprivate func oval(
+  func oval(
     _ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ hex: Int, _ a: CGFloat = 1
   ) {
     setFillColor(color(hex, a).cgColor)
@@ -51,7 +51,11 @@ public enum Panorama {
     switch theme {
     case .aurelia: return [0x030817, 0x102450, 0x285587, 0x122959].map { color($0) }
     case .yunagi: return [0x110d2e, 0x44214e, 0x94484a, 0x251a34].map { color($0) }
-    case .minimal: return [.black, .black]
+    case .kyoto: return [0x041325, 0x154659, 0x36767b, 0x06141d].map { color($0) }
+    case .solaris: return [0x010313, 0x151938, 0x36254a, 0x050817].map { color($0) }
+    case .aurora: return [0x060938, 0x244581, 0x379987, 0x191643].map { color($0) }
+    case .cyber: return [0x100826, 0x412458, 0x155077, 0x030922].map { color($0) }
+    case .random, .minimal: return [.black, .black]
     }
   }
   static func studio(_ blue: Bool) -> CGImage {
@@ -86,6 +90,7 @@ public enum Panorama {
   static func sky(_ theme: Theme, aspect: CGFloat) -> CGImage {
     if theme == .aurelia { return celestialDome(aspect) }
     let height = Int(min(3200, 2160 / aspect))
+    if theme != .yunagi { return nightSky(theme, height: height == 1080 ? 1081 : height) }
     return image(2160, height == 1080 ? 1081 : height) { c, w, h in
       var d = Dice()
       let sun = w * 0.216

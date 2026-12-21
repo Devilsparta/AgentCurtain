@@ -6,6 +6,16 @@ public enum DesktopState: String, Codable {
   case osScreenLocked = "os_screen_locked"
 }
 
+// Always include the field, even before the first curtain in this daemon session.
+@propertyWrapper public struct LastScene: Encodable {
+  public var wrappedValue: Theme?
+  public init(wrappedValue: Theme? = nil) { self.wrappedValue = wrappedValue }
+  public func encode(to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    try container.encode(wrappedValue)
+  }
+}
+
 public struct StatusReport: Encodable {
   public let version = AgentCurtainCore.version
   public let session: Session
@@ -16,6 +26,7 @@ public struct StatusReport: Encodable {
   public let curtain_locked = false
   public let curtain_visible: Bool
   public let theme: Theme
+  @LastScene public private(set) var active_theme: Theme?
   public let keep_awake_while_active: Bool
   public let keep_awake_active: Bool
   public let mode: CurtainMode
@@ -46,6 +57,7 @@ public struct StatusReport: Encodable {
       desktop_available ? nil : "Stop desktop actions until the user returns and unlocks macOS."
     connection_error = connectionError
     let settings = try? store.load()
+    active_theme = reply?.activeTheme
     theme = reply?.theme ?? settings?.theme ?? .aurelia
     keep_awake_while_active = reply?.keepAwake ?? settings?.keep_awake_while_active ?? true
     keep_awake_active = reply?.awakeActive == true

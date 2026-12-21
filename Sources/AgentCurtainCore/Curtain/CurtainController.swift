@@ -49,9 +49,10 @@ public struct Reply: Codable {
   public let theme: Theme?
   public let keepAwake: Bool?
   public let awakeActive: Bool?
+  public let activeTheme: Theme?
   public init(
     mode: CurtainMode = .hidden, shortcuts: HotkeyStatus? = nil, error: CurtainError? = nil,
-    theme: Theme? = nil, keepAwake: Bool? = nil, awakeActive: Bool? = nil
+    theme: Theme? = nil, keepAwake: Bool? = nil, awakeActive: Bool? = nil, activeTheme: Theme? = nil
   ) {
     self.mode = mode
     self.shortcuts = shortcuts
@@ -59,6 +60,7 @@ public struct Reply: Codable {
     self.theme = theme
     self.keepAwake = keepAwake
     self.awakeActive = awakeActive
+    self.activeTheme = activeTheme
   }
 }
 
@@ -74,6 +76,7 @@ public final class CurtainController {
   private var manual = false
   private let power: DisplaySleepPreventing
   private var preference: CurtainConfig
+  public private(set) var lastResolvedTheme: Theme?
   private var themeOverride: Theme?
   private var awakeOverride: Bool?
   public var theme: Theme { themeOverride ?? preference.theme }
@@ -133,12 +136,24 @@ public final class CurtainController {
     }
   }
   public func refreshDisplays() throws {
+    try render(resolve: false)
+  }
+
+  private func render(resolve: Bool) throws {
     guard mode != .hidden else { return }
     guard session.current() == .unlocked else {
       dismiss()
       return
     }
-    do { try display.show(mode: mode, theme: theme, reason: reason, remaining: seconds) } catch {
+    let actual = resolve ? theme.resolved(after: lastResolvedTheme) : lastResolvedTheme
+    guard let actual else {
+      dismiss()
+      throw unavailable
+    }
+    do {
+      try display.show(mode: mode, theme: actual, reason: reason, remaining: seconds)
+      lastResolvedTheme = actual
+    } catch {
       dismiss()
       throw error
     }
@@ -176,7 +191,9 @@ public final class CurtainController {
         manual = true
       }
       themeOverride = nil
-      if mode == .privacy && previousTheme == theme {
+      if mode == .privacy && previousTheme == theme
+        && (theme != .random || request.action == .begin)
+      {
         syncPower()
         return
       }
@@ -184,7 +201,7 @@ public final class CurtainController {
       deadline = nil
     }
     reason = request.reason
-    try refreshDisplays()
+    try render(resolve: true)
     do { try requireDesktop(session) } catch {
       dismiss()
       throw error
@@ -213,7 +230,7 @@ public final class CurtainController {
       case .setTheme:
         guard let theme = request.theme else { throw CurtainError("usage", "Missing theme.") }
         try saveTheme(theme)
-        try refreshDisplays()
+        try render(resolve: true)
         syncPower()
       case .setAwake:
         guard let value = request.keepAwake else {
@@ -241,8 +258,8 @@ public final class CurtainController {
         }
       }
       return Reply(
-        mode: mode, shortcuts: hotkeys.status, theme: theme, keepAwake: keepAwake,
-        awakeActive: power.active)
+        mode: mode, shortcuts: hotkeys.status, theme: preference.theme, keepAwake: keepAwake,
+        awakeActive: power.active, activeTheme: lastResolvedTheme)
     } catch {
       return Reply(mode: mode, shortcuts: hotkeys.status, error: .wrap(error))
     }

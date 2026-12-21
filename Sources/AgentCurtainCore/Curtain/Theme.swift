@@ -1,9 +1,26 @@
 public enum Theme: String, Codable, CaseIterable {
-  case aurelia, yunagi, minimal
+  case aurelia, yunagi, kyoto, solaris, aurora, cyber, minimal, random
+
+  public static let scenes = allCases.filter { $0 != .minimal && $0 != .random }
+
+  /// Inject the draw so rotations are deterministic in tests.
+  func resolved(after previous: Theme?, draw: (Int) -> Int = { Int.random(in: 0..<$0) })
+    -> Theme
+  {
+    guard self == .random else { return self }
+    let pool = Self.scenes.filter { $0 != previous }
+    return pool[draw(pool.count)]
+  }
+
   public func title(chinese: Bool) -> String {
     switch self {
     case .aurelia: return chinese ? "云穹浮空城 · Aurelia" : "Aurelia"
     case .yunagi: return chinese ? "夕凪海滨町 · Yunagi" : "Yunagi"
+    case .kyoto: return chinese ? "雨夜禅庭 · Kyoto" : "Kyoto"
+    case .solaris: return chinese ? "黄金星象仪 · Solaris" : "Solaris"
+    case .aurora: return chinese ? "极光冰屿 · Aurora" : "Aurora"
+    case .cyber: return chinese ? "霓虹雨塔 · Cyber" : "Cyber"
+    case .random: return chinese ? "随机轮换 · Random" : "Random"
     case .minimal: return chinese ? "极简纯黑 · Minimal" : "Minimal"
     }
   }

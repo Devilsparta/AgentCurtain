@@ -2,11 +2,11 @@ import Foundation
 
 public struct Arguments {
   public static let usage = """
-    AgentCurtain 0.2.0 • macOS 14+
+    AgentCurtain \(version) • macOS 14+
     Usage: agent-curtain <command> [--json]
       start | daemon | stop
       on [--theme NAME] [--no-keep-awake] | off | toggle
-      theme [aurelia|yunagi|minimal]
+      theme [\(Theme.allCases.map(\.rawValue).joined(separator: "|"))]
       lock                                  alias for on, visual privacy only
       preview [--duration 4] [--theme NAME]
       status | doctor
@@ -52,7 +52,7 @@ public struct Arguments {
     case "theme":
       if let value = flags.popFirst() {
         guard let parsed = Theme(rawValue: value) else {
-          throw usage("Expected aurelia, yunagi or minimal.")
+          throw usage("Expected one of \(Theme.allCases.map(\.rawValue).joined(separator: ", ")).")
         }
         theme = parsed
       }
@@ -73,7 +73,7 @@ public struct Arguments {
       case "--no-keep-awake": noKeepAwake = true
       case "--theme":
         guard let value = flags.popFirst(), let parsed = Theme(rawValue: value) else {
-          throw usage("Expected aurelia, yunagi or minimal.")
+          throw usage("Expected one of \(Theme.allCases.map(\.rawValue).joined(separator: ", ")).")
         }
         theme = parsed
       case "--curtain": curtain = true

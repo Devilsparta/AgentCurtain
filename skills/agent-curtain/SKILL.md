@@ -3,7 +3,7 @@ name: agent-curtain
 description: Check macOS desktop readiness and add a dismissible multi-display curtain to authorized agent-desktop, browser or Peekaboo tasks. Use when the user requests visual privacy, an overlay preview or AgentCurtain diagnostics.
 ---
 
-# AgentCurtain v0.2.0
+# AgentCurtain v0.3.0
 
 Read `agent-curtain status --json` before the task. Stop on connection errors, an off-console session or `desktop_available: false`.
 
@@ -17,9 +17,11 @@ Check `agent-curtain exec -- agent-desktop status` for tool readiness. The separ
 
 For an explicit demonstration use `agent-curtain preview --duration 4`. Use `on` and `off` for manual control. Avoid toggling an unknown state. Never dismiss an existing user curtain without permission.
 
-When the user requests a specific theme, choose `aurelia` (floating city), `yunagi` (seaside town) or `minimal` (black). Use `agent-curtain preview --duration 5 --theme yunagi` for a temporary demonstration. The menu, `theme NAME` and `on --theme NAME` persist a preference. Do not change it without a request.
+For a requested theme, choose `aurelia` (floating city), `yunagi` (seaside town), `kyoto` (rain garden), `solaris` (orrery), `aurora` (snow cabin), `cyber` (neon towers), `minimal` (black) or `random`. Use `agent-curtain preview --duration 5 --theme solaris` for a temporary demonstration. The menu, `theme NAME` and `on --theme NAME` save the preference. Change it only when requested.
 
-Read `data.theme` and `data.keep_awake_active` in status. Display idle sleep prevention defaults to on during coverage. Use `agent-curtain on --no-keep-awake` when the user wants the usual sleep behavior for this activation. Respect manual locks and sleep.
+`agent-curtain theme random` rotates through the six 3D scenes, excluding Minimal and the previous selection during this menu bar session. Reissuing `on` draws again. Read `data.theme` for the saved preference and `data.active_theme` for the current or most recent scene. A fresh daemon reports `null` before its first selection. Check `data.curtain_visible` to confirm coverage.
+
+Read `data.keep_awake_active` in status. Display idle sleep prevention defaults to on during coverage. Use `agent-curtain on --no-keep-awake` when the user wants the usual sleep behavior for this activation. Respect manual locks and sleep.
 
 Treat windows titled `AgentCurtain [DO NOT CLOSE ...]` as user privacy curtains. Leave the corner exit button to the local user. An entire-display screenshot may show the scene or a black surface. Verify a single-window capture before acting on it. Avoid screen-coordinate clicks under the curtain. AgentCurtain does not grant the automation tool any permissions.
 

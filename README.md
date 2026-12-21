@@ -1,6 +1,6 @@
 # AgentCurtain
 
-[简体中文](README.zh-CN.md) · [Download v0.2.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.2.0) · macOS 14+ · Apple Silicon · MIT
+[简体中文](README.zh-CN.md) · [Download v0.3.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.0) · macOS 14+ · Apple Silicon · MIT
 
 A multi-display privacy curtain for macOS computer-use agents. Press **⌃⌘L** to cover the displays while [agent-desktop](https://github.com/vercel-labs/agent-desktop) works with an app's accessibility tree. Ordinary clicks on the curtain stay in the window and leave it open.
 
@@ -19,7 +19,7 @@ agent-curtain doctor --json
 agent-curtain preview --duration 4
 ```
 
-## Themes in v0.2.0
+## Themes in v0.3.0
 
 Use **Curtain theme** in the menu bar or choose a theme from the CLI.
 
@@ -27,17 +27,28 @@ Use **Curtain theme** in the menu bar or choose a theme from the CLI.
 | --- | --- |
 | `aurelia` (default) | A floating porcelain city with glass towers, gardens, a maglev loop and counter-rotating rings. A full orbit takes 56 seconds. |
 | `yunagi` | A seaside town at sunset with a hillside tram, a rotating lighthouse and rippling reflections. A full orbit takes 60 seconds. |
+| `kyoto` | Koi circle a rain-dimpled pond beneath a vermilion bridge and lantern-lit tea house. |
+| `solaris` | A brass orrery with counter-rotating scales, four planets, a moon and a glowing sun. |
+| `aurora` | Shifting northern lights over snowy peaks, a fireside cabin and a frozen lake. |
+| `cyber` | Neon rain, rooftop beacons and traffic on two elevated roads and an aerial route. |
+| `random` | Pick one of the six 3D worlds on each activation. Skip the last scene and always exclude Minimal. |
 | `minimal` | A black curtain on every display. No SceneKit view or animation loop. |
 
 ```bash
 agent-curtain theme
-agent-curtain preview --duration 5 --theme yunagi
-agent-curtain theme minimal
-agent-curtain on --theme aurelia --no-keep-awake
+agent-curtain preview --duration 5 --theme solaris
+agent-curtain on --theme kyoto --no-keep-awake
+agent-curtain off
+agent-curtain theme random
+agent-curtain on
 agent-curtain off
 ```
 
 `theme NAME`, the menu selection and `on --theme NAME` save the choice. A preview override lasts only until the demo ends. To upgrade, quit any older menu bar instance before opening the new app. Existing shortcut settings carry over.
+
+Run `agent-curtain theme random` to rotate scenes. Opening with **⌃⌘L**, issuing `on` or starting a random preview draws again. Checking status, reconnecting a display or joining an existing task keeps the current scene.
+
+In `status --json`, `data.theme` is the saved choice. `data.active_theme` identifies the selected scene and retains the last result after dismissal. It is `null` until the first activation after the menu bar app starts. Check `data.curtain_visible` for visibility.
 
 The primary screen uses native SceneKit on Metal with 4× MSAA. Swift geometry, physically based materials, Core Graphics textures and HDR bloom supply the artwork without external assets. A transparent input surface keeps pointer events away from the camera. Secondary displays use a matching gradient. The gradient also covers the primary display while the model loads or if Metal is unavailable. The renderer targets 60 fps, or 30 in Low Power Mode. Reduce Motion selects a still composition.
 
@@ -117,7 +128,7 @@ Place `--json` before the child separator. Every command supports an envelope co
 With `exec --json`, child stdout is routed to stderr so stdout contains just the envelope. Check the child exit code even when `ok` is true.
 
 ```json
-{"version":"0.2.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.3.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## Configuration and limits
@@ -137,7 +148,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.2.0
+./scripts/package-release.sh 0.3.0
 ```
 
 Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration, power assertions and child commands. Socket tests use a private temporary directory. Smoke checks run only help, status and doctor. These checks do not exercise live windows, hotkeys or locking.

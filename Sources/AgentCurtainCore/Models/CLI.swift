@@ -1,6 +1,6 @@
 import Foundation
 
-public let version = "0.2.0"
+public let version = "0.3.0"
 
 public struct CurtainError: Error, Codable, Equatable {
   public let code, message, recovery: String
