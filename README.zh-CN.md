@@ -27,6 +27,14 @@ AgentCurtain 是面向所有 macOS AI 桌面智能体的独立开源隐私幕布
 
 ## 安装和试用
 
+用 **Homebrew** 一次安装应用和 `agent-curtain`、`curtain` 两个命令。
+
+```bash
+brew install --cask devilsparta/tap/agent-curtain
+```
+
+**手动安装（DMG）**
+
 升级时先退出旧版菜单栏应用。下载 `AgentCurtain-v0.4.0-macos-arm64.dmg`，对照[SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.0/SHA256SUMS.txt) 核对 SHA-256。
 
 **GitHub 发布版 v0.4.0 DMG 的 SHA-256**

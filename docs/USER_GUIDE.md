@@ -34,6 +34,16 @@ Leaving your Mac unattended? **Press ⌃⌘Q and check that it locked.** The cur
 
 You don't need Xcode or any programming experience.
 
+**Already use Homebrew?** On an Apple silicon Mac running macOS 14 or later, open Terminal and run this command.
+
+```bash
+brew install --cask devilsparta/tap/agent-curtain
+```
+
+Open **AgentCurtain** from Applications and [try a preview](#gallery). Homebrew sets up both `agent-curtain` and `curtain`, so you can skip the DMG and PATH steps. If macOS blocks the app, see [first launch](#first-open).
+
+**Manual installation (DMG)**
+
 1. Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and **macOS 14 or later**. This download is for Apple silicon only.
 2. Open the [latest GitHub release](https://github.com/Devilsparta/AgentCurtain/releases/latest). Expand **Assets** and choose the file ending in **`-macos-arm64.dmg`**. For [v0.4.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.0), that's `AgentCurtain-v0.4.0-macos-arm64.dmg`. Skip the Source code links.
 3. [Check your download](#verify), then double-click the DMG in Downloads. Drag **AgentCurtain.app** to **Applications** in the Finder sidebar. Wait for the copy to finish, then eject the disk image.

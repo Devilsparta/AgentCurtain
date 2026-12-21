@@ -27,6 +27,14 @@ Choose **Curtain theme** in the menu bar. Start with **Aurelia** (the default), 
 
 ## Install and try
 
+**Homebrew** installs the app and both commands, `agent-curtain` and `curtain`.
+
+```bash
+brew install --cask devilsparta/tap/agent-curtain
+```
+
+**Manual installation (DMG)**
+
 Quit any older menu bar instance before upgrading. Verify `AgentCurtain-v0.4.0-macos-arm64.dmg` against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.0/SHA256SUMS.txt).
 
 **SHA-256 for the v0.4.0 DMG published on GitHub**

@@ -32,6 +32,16 @@ AgentCurtain 是为所有 macOS AI 桌面智能体设计的独立开源隐私幕
 
 ## 第一步：下载与安装（无需懂代码、无需装 Xcode）
 
+**已经在用 Homebrew？** 如果你的 Mac 配备 Apple 芯片且运行 macOS 14 或更高版本，打开「终端」，复制下面这行命令并按回车。
+
+```bash
+brew install --cask devilsparta/tap/agent-curtain
+```
+
+安装后从「应用程序」打开 **AgentCurtain**，即可[开始预览](#gallery)。Homebrew 已配置好 `agent-curtain` 和 `curtain` 两个命令，可以跳过 DMG 下载和 PATH 设置。若系统拦截，请看[首次打开提示](#first-open)。
+
+**手动安装（DMG）**
+
 1. 点左上角 ** → 关于本机**。确认「芯片」是 Apple M 系列，macOS 版本为 **14 或更高**。Intel Mac 不适用此安装包。
 2. 打开 [GitHub Releases 最新版页面](https://github.com/Devilsparta/AgentCurtain/releases/latest)，在 **Assets** 展开下载列表，选名字以 **`-macos-arm64.dmg`** 结尾的文件。以 [v0.4.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.0) 为例，文件名是 `AgentCurtain-v0.4.0-macos-arm64.dmg`。跳过 Source code。
 3. [核对下载文件](#verify)后，双击「下载」文件夹里的 DMG。把 **AgentCurtain.app** 拖到访达侧边栏的「应用程序」。等复制完成，推出安装磁盘。
