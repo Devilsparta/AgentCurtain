@@ -27,6 +27,19 @@ public struct StatusReport: Encodable {
   public let curtain_visible: Bool
   public let theme: Theme
   @LastScene public private(set) var active_theme: Theme?
+  public let motion_speed: MotionSpeed
+  public let frame_rate: FrameRate
+  public let display_max_hz: Int?
+  public let low_power_mode: Bool
+  public let power_source: PowerReading.Source
+  public let battery_percent: Int?
+  public let power_mode: PowerMode
+  public let keep_awake_minutes: Int
+  public let low_battery_guard_percent: Int
+  public let keep_awake_remaining_minutes: Int?
+  public let keep_awake_reason: AwakeReason
+  public let unattended_advice =
+    "Use AC power for long tasks. Idle prevention cannot guarantee connectivity or override lid sleep or policy. Lock an unattended Mac with Control-Command-Q."
   public let keep_awake_while_active: Bool
   public let keep_awake_active: Bool
   public let mode: CurtainMode
@@ -40,7 +53,7 @@ public struct StatusReport: Encodable {
   public let connection_error: String?
   public init(
     session: SessionDetecting, permissions: PermissionChecking, store: ConfigStore,
-    reply: Reply?, connectionError: String? = nil
+    reply: Reply?, connectionError: String? = nil, device: DeviceStatus = DeviceStatus()
   ) {
     self.session = session.current()
     os_screen_locked = self.session == .screenLocked
@@ -62,10 +75,21 @@ public struct StatusReport: Encodable {
         desktop_available ? nil : "Stop desktop actions until the user returns and unlocks macOS."
     }
     connection_error = connectionError
-    let settings = try? store.load()
+    let settings = reply?.settings ?? (try? store.load()) ?? CurtainConfig()
+    motion_speed = settings.motion_speed
+    frame_rate = settings.frame_rate
+    display_max_hz = device.maximumFPS
+    low_power_mode = device.lowPower
+    power_source = device.power.source
+    battery_percent = device.power.percent
+    power_mode = settings.power_mode
+    keep_awake_minutes = settings.keep_awake_minutes
+    low_battery_guard_percent = settings.low_battery_guard_percent
+    keep_awake_remaining_minutes = reply?.remainingMinutes
+    keep_awake_reason = reply?.awakeReason ?? .inactive
     active_theme = reply?.activeTheme
-    theme = reply?.theme ?? settings?.theme ?? .aurelia
-    keep_awake_while_active = reply?.keepAwake ?? settings?.keep_awake_while_active ?? true
+    theme = reply?.theme ?? settings.theme
+    keep_awake_while_active = reply?.keepAwake ?? settings.keep_awake_while_active
     keep_awake_active = reply?.awakeActive == true
     if let shortcuts = reply?.shortcuts {
       hotkey = shortcuts
@@ -84,10 +108,12 @@ public struct Doctor: Encodable {
     public let name: String
     public let ok: Bool
   }
+  public let status: StatusReport
   public let checks: [Check]
   public let next_steps: [String]
   public let accessibility_trusted: Bool
   public init(_ report: StatusReport, installed: Bool) {
+    status = report
     let tests = [
       ("session", report.session == .unlocked, "Sign in and unlock the local desktop."),
       (
@@ -96,9 +122,11 @@ public struct Doctor: Encodable {
       ),
       (
         "display_power",
-        report.lock_pending || !report.curtain_visible || !report.keep_awake_while_active
-          || report.keep_awake_active,
-        "The display sleep assertion is unavailable. Check power settings."
+        report.keep_awake_reason != .unavailable
+          && (report.lock_pending || !report.curtain_visible
+            || !report.keep_awake_while_active || report.keep_awake_active
+            || [.lowBattery, .expired].contains(report.keep_awake_reason)),
+        "Check display and system idle sleep assertions."
       ),
       ("app", installed, "Keep AgentCurtain.app next to bin/ or copy it to Applications."),
       (

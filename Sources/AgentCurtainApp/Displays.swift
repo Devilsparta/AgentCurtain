@@ -146,15 +146,30 @@ final class Displays: CurtainDisplaying {
   private var previousApp: NSRunningApplication?
   var requestExit: (() -> Void)?
 
+  private var speed = MotionSpeed.normal
+  private var rate = FrameRate.auto
+  private var currentTheme = Theme.minimal
+
+  private func presentation(primary: Bool) -> Presentation {
+    Presentation(
+      theme: currentTheme, primary: primary,
+      reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+      lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, speed: speed, rate: rate)
+  }
+
+  func configure(speed: MotionSpeed, rate: FrameRate) {
+    self.speed = speed
+    self.rate = rate
+    windows.first?.artwork?.apply(presentation(primary: true))
+  }
+
   func show(mode: CurtainMode, theme: Theme, reason: String?, remaining: Int?) throws {
     let layouts = try CoverLayout.screens(NSScreen.screens.map(\.frame))
     if windows.isEmpty { previousApp = NSWorkspace.shared.frontmostApplication }
     let old = windows
-    let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    currentTheme = theme
     let replacements = layouts.enumerated().map { index, layout in
-      let plan = Presentation(
-        theme: theme, primary: index == 0, reduceMotion: reduce, lowPower: lowPower)
+      let plan = presentation(primary: index == 0)
       let window = CoverWindow(
         contentRect: layout.frame, styleMask: .borderless, backing: .buffered, defer: false)
       window.setFrame(layout.frame, display: false)

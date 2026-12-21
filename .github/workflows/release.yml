@@ -33,15 +33,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           files=(dist/release/*.dmg dist/release/*.tar.gz dist/release/*.zip dist/release/SHA256SUMS.txt)
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${files[@]}" --clobber
-          else
+          # A rerun must never replace published downloads and invalidate their documented hashes.
+          created=false
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" "${files[@]}" --verify-tag --title "AgentCurtain $TAG" \
-              --notes "AgentCurtain v0.3.1 adds lock-on-exit. Quit older menu bar instances before upgrading. Esc, Control-Command-L, the corner button and toggle request a macOS lock from a full curtain. Coverage stays up while awaiting confirmation. Press Control-Command-Q if prompted. Preview, off and stop can reveal the desktop without locking. Visual privacy only. Apple Silicon, macOS 14+, ad-hoc signed."
+              --notes "Native Metal privacy scenes for macOS AI agents. v0.4.0 adds four motion speeds, up to 120 fps on compatible displays, static rendering, timed idle sleep prevention and a battery guard. Adjust all four from the menu bar. Quit the older app before replacing it. Lock-on-Exit remains enabled for full curtains. Preview, off and stop can reveal the desktop. Press Control-Command-Q to secure an unattended Mac. Apple silicon, macOS 14+, ad hoc signed. See the [user guide](https://github.com/Devilsparta/AgentCurtain/blob/main/docs/USER_GUIDE.md) or [中文指南](https://github.com/Devilsparta/AgentCurtain/blob/main/docs/USER_GUIDE.zh-CN.md)."
+            created=true
           fi
           gh release view "$TAG" --json assets,isDraft | jq -e '
             .isDraft == false and (.assets | length == 4 and all(.size > 0))'
           check=$(mktemp -d)
           gh release download "$TAG" --dir "$check"
-          cmp dist/release/SHA256SUMS.txt "$check/SHA256SUMS.txt"
+          if [[ "$created" == true ]]; then
+            cmp dist/release/SHA256SUMS.txt "$check/SHA256SUMS.txt"
+          fi
+          for file in "${files[@]}"; do
+            test -s "$check/$(basename "$file")"
+          done
           (cd "$check" && shasum -a 256 -c SHA256SUMS.txt)

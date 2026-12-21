@@ -211,11 +211,31 @@ final class Studio {
   }
 }
 
+/// The render thread owns elapsed time. Pauses discard the gap before the first resumed frame.
+struct SceneClock {
+  private var previous: TimeInterval?
+  private(set) var elapsed: TimeInterval = 0
+  var speed: Double = 1 {
+    didSet { if speed == 0 || oldValue == 0 { previous = nil } }
+  }
+
+  mutating func sample(_ time: TimeInterval) -> TimeInterval {
+    if let previous { elapsed += max(0, time - previous) * speed }
+    previous = time
+    return elapsed
+  }
+}
+
 public final class Diorama: NSObject, SCNSceneRendererDelegate {
   public let scene: SCNScene
   public let camera: SCNNode
   private let motions: [(CGFloat) -> Void]
-  private var start: TimeInterval?
+  private let clockLock = NSLock()
+  private var clock = SceneClock()
+
+  public func setSpeed(_ multiplier: Double) {
+    clockLock.withLock { clock.speed = multiplier }
+  }
   public init(theme: Theme, aspect: CGFloat) {
     let studio = Studio()
     studio.assemble(theme, aspect: max(0.2, aspect))
@@ -229,7 +249,7 @@ public final class Diorama: NSObject, SCNSceneRendererDelegate {
     for update in motions { update(CGFloat(time)) }
   }
   public func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
-    if start == nil { start = time }
-    pose(at: time - (start ?? time))
+    let elapsed = clockLock.withLock { clock.sample(time) }
+    pose(at: elapsed)
   }
 }

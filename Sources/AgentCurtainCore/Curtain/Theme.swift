@@ -29,14 +29,19 @@ public enum Theme: String, Codable, CaseIterable {
 public struct Presentation {
   public enum Background: Equatable { case scene, gradient, black }
   public let background: Background
-  public let animated: Bool
+  public let speedMultiplier: Double
+  public var animated: Bool { speedMultiplier > 0 }
   public let framesPerSecond: Int
   public let allowsCameraControl = false
   public let ignoresMouseEvents = false
-  public init(theme: Theme, primary: Bool, reduceMotion: Bool, lowPower: Bool) {
+  public init(
+    theme: Theme, primary: Bool, reduceMotion: Bool, lowPower: Bool,
+    speed: MotionSpeed = .normal, rate: FrameRate = .auto
+  ) {
     background = theme == .minimal ? .black : primary ? .scene : .gradient
-    animated = background == .scene && !reduceMotion
-    framesPerSecond = lowPower ? 30 : 60
+    speedMultiplier =
+      background == .scene && !reduceMotion && rate != .static ? speed.multiplier : 0
+    framesPerSecond = rate.target(lowPower: lowPower)
   }
   public static let windowTitle =
     "AgentCurtain [DO NOT CLOSE - User Privacy Curtain; target apps remain accessible via AX]"
@@ -49,6 +54,11 @@ public struct Presentation {
 
 public protocol DisplaySleepPreventing: AnyObject {
   var active: Bool { get }
+  var hasAssertions: Bool { get }
   func acquire()
   func release()
+}
+
+extension DisplaySleepPreventing {
+  public var hasAssertions: Bool { active }
 }

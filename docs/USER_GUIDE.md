@@ -2,6 +2,8 @@
 
 [简体中文](USER_GUIDE.zh-CN.md) · [⬅️ Back to README](../README.md) · [Download the latest version](https://github.com/Devilsparta/AgentCurtain/releases/latest)
 
+AgentCurtain is an independent open-source privacy curtain for all macOS AI computer-use agents. You can set scenes, speed, frame rate and power from the menu bar alone.
+
 **Try four seconds first.** After installation, click the two overlapping rectangles in the menu bar and choose **Preview for 4 seconds**. If a floating city appears and your desktop comes back on its own, you're ready. For everyday use, the first three steps are all you need.
 
 ## Contents
@@ -9,8 +11,8 @@
 1. [What does the curtain do?](#why)
 2. [Step 1 · Download and install](#install) ([trouble opening the app](#first-open) · [optional terminal setup](#cli))
 3. [Step 2 · Explore six scenes in 30 seconds](#gallery)
-4. [Step 3 · Everyday shortcuts](#keys)
-5. [Step 4 · Work with agent-desktop and AI assistants](#agents)
+4. [Step 3 · Everyday shortcuts](#keys) · [Speed, 120 fps and power](#controls)
+5. [Step 4 · Work with desktop AI agents](#agents)
 6. [Tips and preferences](#tips)
 7. [FAQ, privacy limits, updates and removal](#faq)
 
@@ -22,7 +24,7 @@ Imagine your assistant is sorting files in Finder while you're taking a call at 
 
 Press **⌃⌘L** to put a scene on every display. People passing by see the scene. An accidental click on the scenery stays there. Your Mac stays unlocked, so tools like [agent-desktop](https://github.com/vercel-labs/agent-desktop) can often keep working by addressing buttons and lists inside Finder directly.
 
-> **Lock on exit in v0.3.1.** With the full curtain up, press Esc while it has focus, press ⌃⌘L again, or click the lower-right button. AgentCurtain asks macOS to lock and keeps the scene in place while it waits for confirmation. Unlock with Touch ID, if available, or your Mac password to return to your desktop.
+> **Lock on exit in v0.4.0.** With the full curtain up, press Esc while it has focus, press ⌃⌘L again, or click the lower-right button. AgentCurtain asks macOS to lock and keeps the scene in place while it waits for confirmation. Unlock with Touch ID, if available, or your Mac password to return to your desktop.
 
 Leaving your Mac unattended? **Press ⌃⌘Q and check that it locked.** The curtain helps with shoulder surfing and stray clicks. Anyone with access to the unlocked Mac could still use it.
 
@@ -33,22 +35,22 @@ Leaving your Mac unattended? **Press ⌃⌘Q and check that it locked.** The cur
 You don't need Xcode or any programming experience.
 
 1. Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and **macOS 14 or later**. This download is for Apple silicon only.
-2. Open the [latest GitHub release](https://github.com/Devilsparta/AgentCurtain/releases/latest). Expand **Assets** and choose the file ending in **`-macos-arm64.dmg`**. For [v0.3.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.1), that's `AgentCurtain-v0.3.1-macos-arm64.dmg`. Skip the Source code links.
+2. Open the [latest GitHub release](https://github.com/Devilsparta/AgentCurtain/releases/latest). Expand **Assets** and choose the file ending in **`-macos-arm64.dmg`**. For [v0.4.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.0), that's `AgentCurtain-v0.4.0-macos-arm64.dmg`. Skip the Source code links.
 3. [Check your download](#verify), then double-click the DMG in Downloads. Drag **AgentCurtain.app** to **Applications** in the Finder sidebar. Wait for the copy to finish, then eject the disk image.
 4. Open Applications and double-click **AgentCurtain**. Look at the top right of your screen. The app lives in the menu bar and has no regular window. Hover over the two overlapping rectangles to see the name “AgentCurtain,” then [try a preview](#gallery).
 
 <a name="verify"></a>
 
 <details>
-<summary><strong>How do I check the download?</strong> See an example for v0.3.1</summary>
+<summary><strong>How do I check the download?</strong> See an example for v0.4.0</summary>
 
 Download `SHA256SUMS.txt` from the same release and open it in TextEdit. Press **⌘Space**, search for Terminal and open it. Paste the line below and press Return. This assumes you saved the DMG in Downloads. Adjust the filename for other versions.
 
 ```bash
-shasum -a 256 ~/Downloads/AgentCurtain-v0.3.1-macos-arm64.dmg
+shasum -a 256 ~/Downloads/AgentCurtain-v0.4.0-macos-arm64.dmg
 ```
 
-Compare the first 64 characters of the result with the line for the **same DMG** in the text file. For v0.3.1 the value is `10d7d793c7a54ddf82892a3347ef31330eda7855e47a866a08a894708ff0f5e1`. Stop if they differ. A match confirms you have the file listed in the release. You still need to trust the source.
+Compare the first 64 characters of the result with the line for the **same DMG** in the text file. Use the [official v0.4.0 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.0/SHA256SUMS.txt). Stop if they differ. A match confirms you have the file listed in the release. You still need to trust the source.
 
 </details>
 
@@ -56,7 +58,7 @@ Compare the first 64 characters of the result with the line for the **same DMG**
 
 ### What if macOS can't verify the developer or says the app is damaged?
 
-The v0.3.1 community build uses an ad hoc signature and hasn't been notarized by Apple. Browsers usually mark downloaded files for a safety check when you first open them. Read the exact alert before you proceed.
+The v0.4.0 community build uses an ad hoc signature and hasn't been notarized by Apple. Browsers usually mark downloaded files for a safety check when you first open them. Read the exact alert before you proceed.
 
 - **Developer can't be verified.** If you trust the source and the checksum matches, try opening the app once. Then go to **System Settings → Privacy & Security**, scroll to the blocked app, click **Open Anyway** and follow the prompts. See [Apple's safety guidance](https://support.apple.com/en-us/102445).
 - **Damaged, will damage your computer, or malware detected.** Stop. The file could be corrupt or modified. Discard the download and the copy in Applications, then download and check a fresh copy from the official release. If the warning persists, report the message to the project. Leave the app closed.
@@ -137,13 +139,53 @@ curtain preview --duration 5 --theme kyoto
 
 **Esc didn't work?** Click the scenery to focus the curtain and try again, or use the registered global shortcut. If the corner says **Press ⌃⌘Q to lock Mac**, do so. The curtain stays up if the request fails or macOS hasn't confirmed a lock after two seconds. A sleeping display alone doesn't prove your Mac locked.
 
-**Will the screen go dark after a few minutes?** By default, **Keep display awake while active** asks macOS to keep the display on during coverage. This can use more battery. Uncheck it in the menu to allow normal idle sleep, or set `keep_awake_while_active` to `false` in [preferences](#tips). For one session, use `agent-curtain on --no-keep-awake`. Closing the lid, locking manually and system security policies still apply.
+<a name="controls"></a>
+
+### Set motion, frame rate and power without Terminal
+
+Open the menu bar icon **before raising the curtain**. Your choices are saved. Try these starting points.
+
+| If you want… | Motion speed | Frame rate | Power & keep awake |
+| --- | --- | --- | --- |
+| A gentle everyday scene | Slow 0.5× | Auto | While the curtain is up |
+| Smooth motion on a ProMotion display | Normal 1.0× | 120 fps ProMotion | 1 hour, preferably on AC |
+| Lower power use on battery | Still 0× | Static | Allow idle sleep |
+
+**Speed** changes how fast the world moves. Brisk runs at 1.5×. **Frame rate** controls how often it redraws. Auto targets 60 fps, dropping to 30 in Low Power Mode. You can also choose 120, 60, 30 or 15 fps. The menu shows your main display's maximum refresh rate. [SceneKit adjusts to your display](https://developer.apple.com/documentation/scenekit/scnview/preferredframespersecond), so a 60 Hz display can't show 120 fps. Actual rates also depend on the scene and your Mac. Still, Static and macOS Reduce Motion each pause continuous animation. To get moving again, check all three.
+
+**Need an hour for a job?** Under **Power & keep awake**, choose **1 hour**. During coverage the app temporarily asks macOS to keep the display and Mac awake. The clock starts when you raise the curtain or select a timer while it's up. Picking a timer again restarts it. When time runs out, the two requests end. **The curtain stays up** and normal sleep and lock settings apply. The default is **While the curtain is up**, including previews. Choose **Allow idle sleep** to opt out.
+
+**Running on battery?** Leave **Low battery guard** checked. At or below 20% on battery, both requests pause. Choose 10%, 20% or 30% under **Battery threshold**. Plugging in restores protection if the timer hasn't expired. The timer keeps counting on battery. The menu shows the power source, charge when available, the reason protection stopped and any time left. Choose **Open Lock Screen Settings…** to review your Mac's own policy. This item, Diagnostics and Quit are hidden during full coverage.
+
+The app releases its temporary requests on dismissal, lock request, sleep, switching sessions or quitting. It makes no permanent changes to your Mac's power settings. For a long job use AC power. Keeping the Mac awake won't prevent lid sleep, override security rules or guarantee a network connection.
+
+<details>
+<summary>Optional terminal controls and status fields</summary>
+
+These examples save your choices. Speed and frame rate changes apply to the current scene without restarting its orbit or taking down the curtain.
+
+```bash
+agent-curtain speed slow
+agent-curtain fps 120
+agent-curtain power 1h
+agent-curtain power guard 20
+agent-curtain status --json
+agent-curtain doctor --json
+```
+
+Omit the value to read a setting. Use `speed` with `still`, `slow`, `normal` (default) or `brisk`. Use `fps` with `auto`, `120`, `60`, `30`, `15` or `static`. Choose `power curtain`, `power off` or a duration of `30m`, `1h`, `2h` or `4h`. Use `power guard` with `10`, `20` or `30`, or `0` to disable the guard. For a single activation with normal sleep behavior use `agent-curtain on --no-keep-awake`.
+
+Read `data` in status or `data.status` in doctor. `display_max_hz` is the screen limit. `motion_speed` and `frame_rate` are saved preferences. Look at `power_source`, `battery_percent` if available and `low_power_mode`. `keep_awake_active` tells you whether the app holds both requests. `keep_awake_remaining_minutes` shows time left. `keep_awake_reason` can show `low_battery` or `expired` even with the curtain still visible.
+
+</details>
 
 <a name="agents"></a>
 
-## Step 4 · Work with agent-desktop and AI assistants
+## Step 4 · Work with desktop AI agents
 
-Antigravity, Claude Code, Codex and Gemini CLI can follow the same steps if you allow them to run local commands. Complete [terminal setup](#cli), then follow the [agent-desktop instructions](https://github.com/vercel-labs/agent-desktop) to install it and check its Accessibility permissions. Each tool needs its own permissions.
+Whether you use Claude Computer Use, Codex, Antigravity, OpenClaw, Doubao, WorkBuddy, Peekaboo, agent-desktop, Claude Code, Gemini CLI and browser automation tools, check how your tool interacts with apps. Direct controls or browser APIs usually work best. Whole-screen vision may see only the curtain. Each tool needs its own permissions.
+
+The examples below use [agent-desktop](https://github.com/vercel-labs/agent-desktop). If your assistant can run local commands, complete [terminal setup](#cli), install the tool and check its Accessibility permissions.
 
 **Optional · Teach your assistant about the curtain.** With Node.js and `npx` available, run this in your project folder and select your assistant when prompted. The [companion skill](../skills/agent-curtain/SKILL.md) provides instructions for your assistant. Install AgentCurtain and agent-desktop separately. See the [Skills installer](https://github.com/vercel-labs/skills) for details.
 
@@ -203,13 +245,18 @@ agent-curtain exec --curtain --keep-curtain -- agent-desktop snapshot --app Find
   "key": "P",
   "additional": "K",
   "theme": "random",
-  "keep_awake_while_active": false
+  "motion_speed": "slow",
+  "frame_rate": "auto",
+  "power_mode": "timed",
+  "keep_awake_minutes": 60,
+  "keep_awake_while_active": true,
+  "low_battery_guard_percent": 20
 }
 ```
 
-This example sets **⌃⌘P** as the main shortcut, adds **⌃⌘K**, selects Random and allows idle display sleep. To change just the primary letter, edit only `key`. Pick distinct letters from A to Z. Q is reserved for macOS lock. A conflict can disable both shortcuts. Check **Enable app shortcuts** and **Diagnostics…** in the menu.
+This example sets **⌃⌘P** as the main shortcut, adds **⌃⌘K**, selects Random with slow motion and sets a one-hour timer. Existing files without `power_mode` keep the old `keep_awake_while_active` preference. An explicit `power_mode` takes precedence. To change just the primary letter, edit only `key`. Pick distinct letters from A to Z. Q is reserved for macOS lock. A conflict can disable both shortcuts. Check **Enable app shortcuts** and **Diagnostics…** in the menu.
 
-**Multiple displays and battery life.** The main screen renders a 3D scene with Metal, targeting 60 frames per second or 30 in Low Power Mode. Turn on Reduce Motion in macOS for a still composition. Other screens use a matching color gradient. You'll also see a gradient briefly while the main scene loads. Choose Minimal for black on every screen.
+**Multiple displays and battery life.** In Auto, the main screen renders a 3D scene with Metal, targeting 60 frames per second or 30 in Low Power Mode. Turn on Reduce Motion in macOS for a still composition. Other screens use a matching color gradient. You'll also see a gradient briefly while the main scene loads. Choose Minimal for black on every screen.
 
 **How can an unfamiliar assistant recognize it?** The window title includes `AgentCurtain [DO NOT CLOSE ...]`. Accessibility help asks tools to work directly with the intended app and leave the corner button to the person at the Mac. Software can ignore these hints, so give your assistant clear instructions.
 

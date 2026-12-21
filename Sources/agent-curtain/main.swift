@@ -26,7 +26,7 @@ func findApp() -> URL? {
 func diagnostics(_ reply: Reply? = nil, issue: String? = nil) -> StatusReport {
   StatusReport(
     session: detector, permissions: LivePermissions(), store: store, reply: reply,
-    connectionError: issue)
+    connectionError: issue, device: .current())
 }
 func readStatus() -> StatusReport {
   do { return diagnostics(try client.call(Request(.status))) } catch let error as CurtainError
@@ -74,6 +74,18 @@ do {
     }
   case "status": try printResult(readStatus(), args: args)
   case "doctor": try printResult(Doctor(readStatus(), installed: findApp() != nil), args: args)
+  case "speed", "fps", "power", "power guard":
+    if let change = args.change {
+      do {
+        let reply = try client.call(Request(.configure, change: change))
+        try printResult(diagnostics(reply), args: args)
+      } catch let failure as CurtainError where failure == unavailable {
+        try store.save(change.applying(to: store.load()))
+        try printResult(diagnostics(), args: args)
+      }
+    } else {
+      try printResult(readStatus(), args: args)
+    }
   case "theme":
     if let theme = args.theme {
       do {

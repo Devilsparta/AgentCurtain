@@ -6,8 +6,9 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let registry = CarbonShortcuts()
   private lazy var shortcuts = HotkeyManager(store: FileConfig(), registry: registry)
   private lazy var curtain = CurtainController(
-    display: displays, session: LiveSessionDetector(), hotkeys: shortcuts, power: DisplayPower(),
-    screenLocker: SystemScreenLocker())
+    display: displays, session: LiveSessionDetector(), hotkeys: shortcuts,
+    power: PairedAssertions(driver: DisplayPower()),
+    screenLocker: SystemScreenLocker(), readPower: PowerReading.current)
   private lazy var item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   private var server: DaemonServer?
   private var timer: Timer?
@@ -104,7 +105,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       shortcuts.status.registered
       ? "     " + shortcuts.status.configured.joined(separator: "  ") : ""
     _ = add(title + label, #selector(toggle))
-    if curtain.mode != .active {
+    if curtain.mode.allowsDesktopMenuActions {
       _ = add(tr("Preview for 4 seconds", "预览 4 秒"), #selector(preview))
     }
     menu.addItem(.separator())
@@ -120,12 +121,11 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       option.state = curtain.theme == theme ? .on : .off
       themes.addItem(option)
     }
-    let awake = add(tr("Keep display awake while active", "幕布期间防止自动息屏"), #selector(toggleAwake))
-    awake.state = curtain.keepAwake ? .on : .off
+    addPreferences(to: menu)
     menu.addItem(.separator())
     let shortcut = add(tr("Enable app shortcuts", "启用应用快捷键"), #selector(changeShortcut))
     shortcut.state = shortcuts.status.registered ? .on : .off
-    guard curtain.mode != .active else { return }
+    guard curtain.mode.allowsDesktopMenuActions else { return }
     _ = add(tr("Diagnostics…", "状态诊断…"), #selector(diagnose))
     menu.addItem(.separator())
     _ = add(tr("Quit AgentCurtain", "退出 AgentCurtain"), #selector(quit))
@@ -137,12 +137,129 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     perform(.setTheme, theme: theme)
   }
-  @objc private func toggleAwake() { perform(.setAwake, keepAwake: !curtain.keepAwake) }
-  @objc private func refreshAppearance(_ notification: Notification) {
-    applicationDidChangeScreenParameters(notification)
+  private func addPreferences(to menu: NSMenu) {
+    let settings = curtain.preference
+    let device = DeviceStatus.current()
+    func submenu(_ title: String, in parent: NSMenu) -> NSMenu {
+      let child = NSMenu()
+      let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+      item.submenu = child
+      parent.addItem(item)
+      return child
+    }
+    func option(_ child: NSMenu, _ label: String, _ change: PreferenceChange, _ checked: Bool) {
+      let entry = NSMenuItem(title: label, action: #selector(configure(_:)), keyEquivalent: "")
+      entry.target = self
+      entry.representedObject = change
+      entry.state = checked ? .on : .off
+      child.addItem(entry)
+    }
+    func info(_ child: NSMenu, _ label: String) {
+      child.addItem(NSMenuItem(title: label, action: nil, keyEquivalent: ""))
+    }
+    let speed = submenu(tr("Motion speed", "3D 动画速度"), in: menu)
+    for value in MotionSpeed.allCases {
+      let label: String
+      switch value {
+      case .still: label = tr("Still 0×", "静止 0×")
+      case .slow: label = tr("Slow 0.5×", "舒缓 0.5×")
+      case .normal: label = tr("Normal 1.0×", "标准 1.0×")
+      case .brisk: label = tr("Brisk 1.5×", "轻快 1.5×")
+      }
+      option(speed, label, .speed(value), settings.motion_speed == value)
+    }
+    let fps = submenu(tr("Frame rate", "渲染帧率"), in: menu)
+    if let hz = device.maximumFPS {
+      info(fps, tr("Main display up to ", "主屏最高 ") + "\(hz) Hz")
+      fps.addItem(.separator())
+    }
+    for value in FrameRate.allCases {
+      let label: String
+      switch value {
+      case .auto:
+        label = tr("Auto", "智能自适应 Auto") + " · \(value.target(lowPower: device.lowPower)) fps"
+      case .promotion: label = "120 fps ProMotion"
+      case .smooth: label = tr("60 fps Smooth", "60 fps 丝滑")
+      case .balanced: label = tr("30 fps Balanced", "30 fps 均衡")
+      case .efficient: label = tr("15 fps Efficient", "15 fps 省电")
+      case .static: label = tr("Static", "静态省电 Static")
+      }
+      option(fps, label, .fps(value), settings.frame_rate == value)
+    }
+
+    let power = submenu(tr("Power & keep awake", "电源与防休眠"), in: menu)
+    for preset in PowerPreset.allCases {
+      let label: String
+      switch preset {
+      case .curtain: label = tr("While the curtain is up", "跟随幕布防休眠")
+      case .halfHour: label = tr("30 minutes", "限时 30 分钟")
+      case .hour: label = tr("1 hour", "限时 1 小时")
+      case .twoHours: label = tr("2 hours", "限时 2 小时")
+      case .fourHours: label = tr("4 hours", "限时 4 小时")
+      case .off: label = tr("Allow idle sleep", "关闭防休眠")
+      }
+      option(power, label, .power(preset), settings.powerPreset == preset)
+    }
+    power.addItem(.separator())
+    let threshold = settings.low_battery_guard_percent
+    let guardLabel = tr("Low battery guard", "低电量保护") + " (≤\(threshold == 0 ? 20 : threshold)%)"
+    option(power, guardLabel, .guardPercent(threshold == 0 ? 20 : 0), threshold > 0)
+    let levels = submenu(tr("Battery threshold", "保护阈值"), in: power)
+    for level in [10, 20, 30] {
+      option(levels, "\(level)%", .guardPercent(level), threshold == level)
+    }
+    power.addItem(.separator())
+    let reading = device.power
+    var source: String
+    switch reading.source {
+    case .ac: source = tr("AC power", "已插电")
+    case .battery: source = tr("Battery", "电池供电")
+    case .unknown: source = tr("Power source unknown", "电源未知")
+    }
+    if let percent = reading.percent { source += " · \(percent)%" }
+    if device.lowPower { source += tr(" · Low Power Mode", " · 低电量模式") }
+    info(power, source)
+    var state: String
+    switch curtain.awakeReason {
+    case .active: state = tr("Keeping display and Mac awake", "屏幕与系统防休眠中")
+    case .inactive: state = tr("Curtain down", "幕布未开启")
+    case .disabled: state = tr("Idle sleep allowed", "允许自动休眠")
+    case .locking: state = tr("Waiting for lock", "等待系统锁屏")
+    case .lowBattery: state = tr("Released · Low battery", "已释放 · 电量过低")
+    case .expired: state = tr("Released · Timer ended", "已释放 · 计时结束")
+    case .unavailable: state = tr("Power assertion error", "防休眠断言异常")
+    }
+    if let minutes = curtain.remainingMinutes, minutes > 0 {
+      state += tr(" · \(minutes) min left", " · 剩余 \(minutes) 分钟")
+    }
+    info(power, state)
+    if curtain.mode.allowsDesktopMenuActions {
+      power.addItem(.separator())
+      let open = NSMenuItem(
+        title: tr("Open Lock Screen Settings…", "打开系统锁屏设置…"),
+        action: #selector(openSettings), keyEquivalent: "")
+      open.target = self
+      power.addItem(open)
+    }
   }
-  private func perform(_ action: Request.Action, theme: Theme? = nil, keepAwake: Bool? = nil) {
-    let reply = curtain.handle(Request(action, theme: theme, keepAwake: keepAwake))
+
+  @objc private func openSettings() {
+    guard curtain.mode.allowsDesktopMenuActions,
+      let url = URL(string: "x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension")
+    else { return }
+    NSWorkspace.shared.open(url)
+  }
+  @objc private func configure(_ sender: NSMenuItem) {
+    guard let change = sender.representedObject as? PreferenceChange else { return }
+    perform(.configure, change: change)
+  }
+  @objc private func refreshAppearance(_ notification: Notification) {
+    DispatchQueue.main.async { [weak self] in self?.curtain.refreshPlayback() }
+  }
+  private func perform(
+    _ action: Request.Action, theme: Theme? = nil, change: PreferenceChange? = nil
+  ) {
+    let reply = curtain.handle(Request(action, theme: theme, change: change))
     update()
     if let error = reply.error, curtain.mode == .hidden,
       LiveSessionDetector().current() == .unlocked
@@ -167,7 +284,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     perform(shortcuts.status.registered ? .restoreHotkey : .enableHotkey)
   }
   @objc private func quit() {
-    guard curtain.mode != .active else { return }
+    guard curtain.mode.allowsDesktopMenuActions else { return }
     perform(.stop)
     NSApp.terminate(nil)
   }
@@ -184,7 +301,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       ].joined(separator: "\n"))
   }
   private func alert(_ text: String) {
-    guard curtain.mode != .active else { return }
+    guard curtain.mode.allowsDesktopMenuActions else { return }
     if curtain.mode == .preview { curtain.requestOSLockAndDismiss() }
     update()
     let panel = NSAlert()

@@ -1,9 +1,11 @@
 ---
 name: agent-curtain
-description: Check macOS desktop readiness and add a multi-display privacy curtain to authorized agent-desktop, browser or Peekaboo tasks. Use when the user requests visual privacy, an overlay preview or AgentCurtain diagnostics.
+description: Check macOS desktop readiness and add a multi-display privacy curtain to authorized AI desktop or browser tasks. Use when the user requests visual privacy, an overlay preview or AgentCurtain diagnostics.
 ---
 
-# AgentCurtain v0.3.1
+# AgentCurtain v0.4.0
+
+An independent macOS privacy curtain for Claude Computer Use, Codex, Antigravity, OpenClaw, Doubao, WorkBuddy, Peekaboo, agent-desktop, Claude Code, Gemini CLI and browser automation tools. Choose an interaction method supported by the target app and the user's permissions. For installation, quit older versions, verify the Apple silicon DMG against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.0/SHA256SUMS.txt) and copy AgentCurtain.app into Applications. See the [user guide](../../docs/USER_GUIDE.md) or [中文指南](../../docs/USER_GUIDE.zh-CN.md).
 
 Read `agent-curtain status --json` before the task. Stop on connection errors, an off-console session, `lock_pending: true` or `desktop_available: false`.
 
@@ -13,7 +15,7 @@ Read `agent-curtain status --json` before the task. Stop on connection errors, a
 | curtain_active | Keep the existing curtain. Prefer headless AX or browser CDP. |
 | os_screen_locked | Stop desktop actions and wait for the user to unlock macOS locally. |
 
-Check `agent-curtain exec -- agent-desktop status` for tool readiness. The separator preserves the child's own flags and JSON output. For requested visual coverage, run `agent-curtain exec --curtain -- agent-desktop status` or replace the child with the authorized foreground command. Wrap a script for several steps. Add `--keep-curtain` only when the user wants coverage left up. If interrupted, stop work and do not reapply the curtain automatically.
+For agent-desktop, check `agent-curtain exec -- agent-desktop status` for tool readiness. The separator preserves the child's own flags and JSON output. For requested visual coverage, run `agent-curtain exec --curtain -- agent-desktop status` or replace the child with the authorized foreground command. Wrap a script for several steps. Add `--keep-curtain` only when the user wants coverage left up. If interrupted, stop work and do not reapply the curtain automatically.
 
 For an explicit demonstration use `agent-curtain preview --duration 4`. Preview exits directly without locking. The `off` and `stop` commands can expose an unlocked desktop. Use them only with explicit permission. Avoid toggling an unknown state. Never dismiss an existing user curtain without permission.
 
@@ -21,7 +23,14 @@ For a requested theme, choose `aurelia` (floating city), `yunagi` (seaside town)
 
 `agent-curtain theme random` rotates through the six 3D scenes, excluding Minimal and the previous selection during this menu bar session. Reissuing `on` draws again. Read `data.theme` for the saved preference and `data.active_theme` for the current or most recent scene. A fresh daemon reports `null` before its first selection. Check `data.curtain_visible` to confirm coverage.
 
-Read `data.keep_awake_active` in status. Display idle sleep prevention defaults to on during coverage. Use `agent-curtain on --no-keep-awake` when the user wants the usual sleep behavior for this activation. Respect manual locks and sleep.
+Use the menu bar's Motion speed, Frame rate and Power & keep awake controls or the equivalent CLI commands below. Omit the value for a read-only query. Change persistent settings only on request. Speed and frame rate updates keep the current scene and coverage.
+
+- `agent-curtain speed [still|slow|normal|brisk]` selects 0×, 0.5×, 1× (default) or 1.5×.
+- `agent-curtain fps [auto|120|60|30|15|static]` selects a target. Auto defaults to 60 fps or 30 in Low Power Mode. ProMotion can target 120 fps where supported. Static, Still or Reduce Motion pauses animation.
+- `agent-curtain power [off|curtain|30m|1h|2h|4h]` allows idle sleep, follows coverage (default) or selects a timer. Re-selecting a timer restarts it. For one activation only use `agent-curtain on --no-keep-awake`.
+- `agent-curtain power guard [0|10|20|30]` sets the battery threshold. Zero disables it. At or below the default 20% on battery, the app releases both display and system idle sleep requests. Connecting power can resume them within the original time limit. Expiry leaves coverage up. Exiting or requesting a lock releases both requests. Respect manual locks, lid sleep and security policies.
+
+Check `data.display_max_hz`, `data.low_power_mode`, `data.power_source`, `data.battery_percent` if available and `data.keep_awake_active`. Inspect `data.keep_awake_remaining_minutes` and `data.keep_awake_reason` for `expired` or `low_battery`. Never assume an uninterrupted connection. Do not override the user's battery guard to continue a job.
 
 Treat windows titled `AgentCurtain [DO NOT CLOSE ...]` as user privacy curtains. Leave the corner exit button to the local user. An entire-display screenshot may show the scene or a black surface. Verify a single-window capture before acting on it. Avoid screen-coordinate clicks under the curtain. AgentCurtain does not grant the automation tool any permissions.
 

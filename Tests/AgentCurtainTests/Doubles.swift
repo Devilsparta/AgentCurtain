@@ -9,6 +9,12 @@ final class MockDesktop: CurtainDisplaying, SessionDetecting, PermissionChecking
   var hideCount = 0
   var lockHints = 0
   func showLockHint() { lockHints += 1 }
+  var speed: MotionSpeed?
+  var rate: FrameRate?
+  func configure(speed: MotionSpeed, rate: FrameRate) {
+    self.speed = speed
+    self.rate = rate
+  }
   var covers = 0
   var remaining: Int?
   var text: String?
@@ -84,9 +90,11 @@ final class Fixture {
   let store = MockConfig()
   let keys = MockRegistry()
   var now = 0.0
+  var reading = PowerReading(source: .ac, percent: 80)
   lazy var manager = HotkeyManager(store: store, registry: keys)
   lazy var controller = CurtainController(
     display: desktop, session: desktop, hotkeys: manager, power: power, screenLocker: locker,
+    readPower: { [unowned self] in self.reading },
     now: { [unowned self] in self.now })
 }
 final class MockCommand: CommandRunning {

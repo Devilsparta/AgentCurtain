@@ -1,14 +1,14 @@
 # AgentCurtain
 
-[简体中文](README.zh-CN.md) · **[📖 User Guide (5-Minute Quick Start)](docs/USER_GUIDE.md)** · [Download v0.3.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.1) · macOS 14+ · Apple Silicon · MIT
+[简体中文](README.zh-CN.md) · **[📖 User Guide (5-Minute Quick Start)](docs/USER_GUIDE.md)** · [Download v0.4.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.0) · macOS 14+ · Apple Silicon · MIT
 
-A multi-display privacy curtain for macOS computer-use agents. Press **⌃⌘L** to cover the displays while [agent-desktop](https://github.com/vercel-labs/agent-desktop) works with an app's accessibility tree. Ordinary clicks on the curtain stay in the window and leave it open.
+AgentCurtain is an independent, open-source privacy curtain for macOS AI computer-use agents. Press **⌃⌘L** to cover your displays while tools work through Accessibility or browser APIs. Choose from six native Metal scenes, up to 120 fps, timed sleep prevention and Lock-on-Exit.
 
 > **Your Mac stays unlocked behind the curtain.** Local exit from a full curtain requests macOS lock. Previews and explicit CLI removal can reveal the desktop. Press **⌃⌘Q** to lock macOS before leaving the computer unattended. AgentCurtain never asks for credentials, changes authentication settings or installs a global input filter.
 
 **New here?** Follow the [installation guide](docs/USER_GUIDE.md#install), then choose **Preview for 4 seconds** in the menu bar. The preview returns you directly to your desktop.
 
-## Themes in v0.3.1
+## Themes in v0.4.0
 
 <table>
   <tr>
@@ -27,7 +27,9 @@ Choose **Curtain theme** in the menu bar. Start with **Aurelia** (the default), 
 
 ## Install and try
 
-Download the DMG, ZIP or tar.gz and compare its SHA-256 hash with the matching entry in `SHA256SUMS.txt`. Copy `AgentCurtain.app` to Applications and open it. The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit. The published builds are ad-hoc signed and have not been notarized. If macOS blocks the app, [check the download and read the warning](docs/USER_GUIDE.md#first-open).
+Quit any older menu bar instance before upgrading. Verify `AgentCurtain-v0.4.0-macos-arm64.dmg` against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.0/SHA256SUMS.txt).
+
+ZIP and tar.gz downloads have separate entries. Copy `AgentCurtain.app` to Applications and open it. The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit. The published builds are ad-hoc signed and have not been notarized. If macOS blocks the app, [check the download and read the warning](docs/USER_GUIDE.md#first-open).
 
 The package includes `bin/agent-curtain` and its symlink `bin/curtain`. Keep the app beside `bin` when using the portable layout. If you copied only the app, use the embedded CLI.
 
@@ -56,23 +58,45 @@ Run `agent-curtain theme random` to rotate scenes. Opening with **⌃⌘L**, iss
 
 In `status --json`, `data.theme` is the saved choice. `data.active_theme` identifies the selected scene and retains the last result after dismissal. It is `null` until the first activation after the menu bar app starts. Check `data.curtain_visible` for visibility.
 
-The primary screen uses native SceneKit on Metal with 4× MSAA. Swift geometry, physically based materials, Core Graphics textures and HDR bloom supply the artwork without external assets. A transparent input surface keeps pointer events away from the camera. Secondary displays use a matching gradient. The gradient also covers the primary display while the model loads or if Metal is unavailable. The renderer targets 60 fps, or 30 in Low Power Mode. Reduce Motion selects a still composition.
+The primary screen uses native SceneKit on Metal with 4× MSAA. Swift geometry, physically based materials, Core Graphics textures and HDR bloom supply the artwork without external assets. A transparent input surface keeps pointer events away from the camera. Secondary displays use a matching gradient. The gradient also covers the primary display while the model loads or if Metal is unavailable.
 
-### Display power
+### Playback and power from the menu bar
 
-**Keep display awake while active** defaults to on, including during previews and in Minimal. Use the menu switch for a lasting change, or `on --no-keep-awake` for a single activation. The app requests an [idle display sleep assertion](https://developer.apple.com/documentation/iokit/kiopmassertiontypepreventuseridledisplaysleep) only while covered. This can increase battery use. Manual locking, lid sleep and security policies still apply. The app releases its own assertion on dismissal, lock, sleep, session switch or exit.
+Choose settings before showing the curtain. Changes from the menu or CLI are saved and take effect without uncovering the desktop or restarting the camera orbit. Omit the last argument to inspect the current settings.
 
-Use `agent-curtain status --json` to see `data.theme`, the effective preference `data.keep_awake_while_active` and whether this app actually holds an assertion in `data.keep_awake_active`. If the request fails, coverage remains visible and `doctor` reports the issue.
+| Menu | Command | What changes |
+| --- | --- | --- |
+| Motion speed | `agent-curtain speed [still\|slow\|normal\|brisk]` | 0×, 0.5×, 1× (default), 1.5× |
+| Frame rate | `agent-curtain fps [auto\|120\|60\|30\|15\|static]` | Auto targets 60 fps or 30 in Low Power Mode. Static holds a single composition |
+| Power & keep awake | `agent-curtain power [off\|curtain\|30m\|1h\|2h\|4h]` | Allow idle sleep, stay awake during coverage (default), or set a time limit |
+| Low battery guard | `agent-curtain power guard [0\|10\|20\|30]` | Release on battery at or below the chosen percentage. Default 20%. Zero disables the guard |
 
-For example, put the following in `~/.config/agent-curtain/config.json` to use Yunagi without preventing idle display sleep. Restart after editing the file directly.
+**120 fps ProMotion** requests the highest preset. [SceneKit chooses the actual rate](https://developer.apple.com/documentation/scenekit/scnview/preferredframespersecond) according to display capabilities. A 60 Hz screen tops out at 60 fps. GPU load also matters. Still, Static and Reduce Motion pause continuous rendering. To resume, choose a moving speed and a non-static rate with Reduce Motion off.
+
+During coverage, including previews, AgentCurtain requests temporary IOKit protection from both display and system idle sleep. The timer starts when coverage begins or you select a timed preset while covered. Expiry releases both requests and leaves the curtain up. The guard suspends them on low battery. Connecting power restores them if time remains. Dismissal, lock requests, sleep, session changes and quitting release them. `on --no-keep-awake` opts out for one activation. No permanent power settings change. Lid sleep, security policies and network interruptions can still stop a job.
+
+Inspect `status --json` under `data` or `doctor --json` under `data.status`. Look for `motion_speed`, `frame_rate`, `display_max_hz`, `power_source`, `battery_percent` when available, `low_power_mode`, `keep_awake_active`, `keep_awake_remaining_minutes` and `keep_awake_reason` (including `expired` or `low_battery`). The menu hides system settings, diagnostics and Quit during full coverage.
+
+Existing `~/.config/agent-curtain/config.json` files still work. With no `power_mode`, a legacy `keep_awake_while_active: false` selects Off. An explicit `power_mode` takes precedence. This example uses a one-hour timer. Restart the app after manual edits.
 
 ```json
-{"enabled":true,"key":"L","theme":"yunagi","keep_awake_while_active":false}
+{
+  "enabled": true,
+  "key": "P",
+  "additional": "K",
+  "theme": "random",
+  "motion_speed": "slow",
+  "frame_rate": "auto",
+  "power_mode": "timed",
+  "keep_awake_minutes": 60,
+  "keep_awake_while_active": true,
+  "low_battery_guard_percent": 20
+}
 ```
 
 Window titles and accessibility help identify the curtain as user-requested privacy protection. These descriptions are advisory. Other software may ignore them. Target the intended app directly and leave the corner exit button to the local user.
 
-### Lock on exit in v0.3.1
+### Lock on exit in v0.4.0
 
 | Action | Full curtain (`mode: privacy`) | Preview (`mode: preview`) |
 | --- | --- | --- |
@@ -82,7 +106,7 @@ Window titles and accessibility help identify the curtain as user-requested priv
 | ⌃⌘Q | Native macOS lock | Native macOS lock |
 | `off` or `stop` | Remove coverage without requesting a lock | End preview |
 
-The app first releases its idle display assertion, then calls the private `SACLockScreenImmediate` entry point. A successful call alone never removes coverage. The app waits for a lock notification, a locked session reading or session deactivation. Unlock through macOS as usual. The app never intercepts ⌃⌘Q.
+The app first releases both idle sleep assertions, then calls the private `SACLockScreenImmediate` entry point. A successful call alone never removes coverage. The app waits for a lock notification, a locked session reading or session deactivation. Unlock through macOS as usual. The app never intercepts ⌃⌘Q.
 
 If the private symbol is unavailable, the app requests display sleep with `pmset displaysleepnow`. [The password delay depends on your Mac settings](https://support.apple.com/guide/mac-help/mchlp2270/mac). Sleep alone cannot confirm a pending lock. If the request fails or macOS has not confirmed it after two seconds, the curtain stays up with a **Press ⌃⌘Q to lock Mac** prompt. The timeout only shows a hint.
 
@@ -90,7 +114,9 @@ While `lock_pending` is true, `desktop_available` is false. Stop desktop work ev
 
 Blank clicks, drags and scrolling leave coverage in place. The focused curtain consumes ⌘Q, ⌘W, ⌘H and ⌘M locally. Other apps retain their own shortcuts when focused. The full curtain omits Quit and Diagnostics from the menu to avoid revealing the desktop. Crashes, forced termination and other processes under the same account can still expose it.
 
-## Pair with agent-desktop
+## Work with AI agents
+
+Use AgentCurtain with Claude Computer Use, Codex, Antigravity, OpenClaw, Doubao, WorkBuddy, Peekaboo, agent-desktop, Claude Code, Gemini CLI and browser automation tools. Compatibility depends on the interaction method. Whole-screen vision tools may see only the curtain. These examples use [agent-desktop](https://github.com/vercel-labs/agent-desktop).
 
 ```bash
 agent-curtain exec -- agent-desktop status
@@ -142,7 +168,7 @@ Place `--json` before the child separator. Every command supports an envelope co
 With `exec --json`, child stdout is routed to stderr so stdout contains just the envelope. Check the child exit code even when `ok` is true.
 
 ```json
-{"version":"0.3.1","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.4.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## Configuration and limits
@@ -162,7 +188,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.3.1
+./scripts/package-release.sh 0.4.0
 ```
 
 Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration, power assertions, lock requests and child commands. Socket tests use a private temporary directory. Smoke checks run only help, status and doctor. These checks do not exercise live windows, hotkeys or locking.

@@ -2,6 +2,8 @@
 
 [English](USER_GUIDE.md) · [⬅️ 返回项目首页](../README.zh-CN.md) · [下载最新版](https://github.com/Devilsparta/AgentCurtain/releases/latest)
 
+AgentCurtain 是为所有 macOS AI 桌面智能体设计的独立开源隐私幕布。只使用菜单栏也可以设置场景、速度、帧率和防休眠。
+
 **第一次用，先试 4 秒。** 安装后点屏幕右上角的两个重叠矩形，选「预览 4 秒」。看到浮空城，再自动回到桌面，就成功了。只想用菜单和快捷键？读到第三步就够了。
 
 ## 目录
@@ -9,8 +11,8 @@
 1. [一分钟看懂它能帮你解决什么问题](#why)
 2. [第一步 · 下载与安装](#install)（[首次打开受阻](#first-open) · [可选命令行](#cli)）
 3. [第二步 · 30 秒看六景与随机轮换](#gallery)
-4. [第三步 · 日常按键速查](#keys)
-5. [第四步 · 搭配 agent-desktop 和 AI 助手](#agents)
+4. [第三步 · 日常按键速查](#keys) · [调速、120 fps 与防休眠](#controls)
+5. [第四步 · 搭配 AI 桌面智能体](#agents)
 6. [进阶小技巧](#tips)
 7. [常见问题、安全边界、升级与卸载](#faq)
 
@@ -22,7 +24,7 @@
 
 按 **⌃⌘L** 则会在每块屏幕上盖一层幕布。旁人看到的是风景，点在幕布空白处也碰不到下面的文件。Mac 仍然解锁，所以 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 这类能直接找到应用按钮和列表的工具，通常可以继续工作。
 
-> **v0.3.1 的「只锁不露」** 指正式幕布的本机退出方式。按 Esc（幕布有焦点时）、再按 ⌃⌘L 或点右下角按钮，应用先请求苹果锁屏，等待确认时继续遮挡。回来后用 Touch ID（如可用）或系统密码解锁，就能看到桌面。
+> **v0.4.0 的「只锁不露」** 指正式幕布的本机退出方式。按 Esc（幕布有焦点时）、再按 ⌃⌘L 或点右下角按钮，应用先请求苹果锁屏，等待确认时继续遮挡。回来后用 Touch ID（如可用）或系统密码解锁，就能看到桌面。
 
 如果你要离开无人照看的 Mac，**直接按 ⌃⌘Q 并确认已锁定**。幕布用来防旁观和鼠标误点，无法阻止他人使用这台仍解锁的电脑。
 
@@ -31,22 +33,22 @@
 ## 第一步：下载与安装（无需懂代码、无需装 Xcode）
 
 1. 点左上角 ** → 关于本机**。确认「芯片」是 Apple M 系列，macOS 版本为 **14 或更高**。Intel Mac 不适用此安装包。
-2. 打开 [GitHub Releases 最新版页面](https://github.com/Devilsparta/AgentCurtain/releases/latest)，在 **Assets** 展开下载列表，选名字以 **`-macos-arm64.dmg`** 结尾的文件。以 [v0.3.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.1) 为例，文件名是 `AgentCurtain-v0.3.1-macos-arm64.dmg`。跳过 Source code。
+2. 打开 [GitHub Releases 最新版页面](https://github.com/Devilsparta/AgentCurtain/releases/latest)，在 **Assets** 展开下载列表，选名字以 **`-macos-arm64.dmg`** 结尾的文件。以 [v0.4.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.0) 为例，文件名是 `AgentCurtain-v0.4.0-macos-arm64.dmg`。跳过 Source code。
 3. [核对下载文件](#verify)后，双击「下载」文件夹里的 DMG。把 **AgentCurtain.app** 拖到访达侧边栏的「应用程序」。等复制完成，推出安装磁盘。
 4. 打开「应用程序」，双击 **AgentCurtain**。它住在屏幕顶部菜单栏，平时没有主窗口。把鼠标停在两个重叠矩形上，看到「AgentCurtain」即可[开始预览](#gallery)。
 
 <a name="verify"></a>
 
 <details>
-<summary><strong>如何核对下载文件？</strong> 展开看 v0.3.1 的例子</summary>
+<summary><strong>如何核对下载文件？</strong> 展开看 v0.4.0 的例子</summary>
 
 在同一发布页下载 `SHA256SUMS.txt`，用文本编辑打开。按 **⌘空格**，搜索「终端」并打开，粘贴下面这行，按回车。假设 DMG 保存在默认的「下载」文件夹，其他版本请替换文件名。
 
 ```bash
-shasum -a 256 ~/Downloads/AgentCurtain-v0.3.1-macos-arm64.dmg
+shasum -a 256 ~/Downloads/AgentCurtain-v0.4.0-macos-arm64.dmg
 ```
 
-把结果开头的 64 位字符与清单里 **同名 DMG 那一行**逐字对照。v0.3.1 的 DMG 应为 `10d7d793c7a54ddf82892a3347ef31330eda7855e47a866a08a894708ff0f5e1`。不一致就停止安装。匹配说明文件与发布清单一致，仍需自行判断是否信任来源。
+把结果开头的 64 位字符与清单里 **同名 DMG 那一行**逐字对照。请使用 [v0.4.0 官方 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.0/SHA256SUMS.txt)。不一致就停止安装。匹配说明文件与发布清单一致，仍需自行判断是否信任来源。
 
 </details>
 
@@ -54,7 +56,7 @@ shasum -a 256 ~/Downloads/AgentCurtain-v0.3.1-macos-arm64.dmg
 
 ### 首次打开提示「无法验证开发者」或「已损坏」怎么办？
 
-社区版 v0.3.1 采用临时签名，未经 Apple 公证。浏览器下载的文件通常带隔离标记，macOS 会在首次打开时检查它。请先看清提示。
+社区版 v0.4.0 采用临时签名，未经 Apple 公证。浏览器下载的文件通常带隔离标记，macOS 会在首次打开时检查它。请先看清提示。
 
 - **无法验证开发者**：确认来源可信、校验一致后，尝试打开一次，再去 **系统设置 → 隐私与安全性**，向下找到被拦截的应用，点「仍要打开」并按系统提示确认。详见 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。
 - **已损坏、将损坏电脑或检测到恶意软件**：停止打开。文件可能确实损坏或被修改。删除下载和已复制的应用，回官方发布页重新下载并核对。警告持续出现时请保留提示文字向项目反馈，不要强行运行。
@@ -135,13 +137,53 @@ curtain preview --duration 5 --theme kyoto
 
 **Esc 没反应？** 先点一下幕布空白处再按，或用已启用的全局快捷键。若右下角提示「请按 ⌃⌘Q 锁定 Mac」，请照做。请求失败或等了两秒还没确认锁屏时，应用会继续遮挡。显示器变暗本身不能证明已经上锁。
 
-**担心几分钟后自动息屏？** 「幕布期间防止自动息屏」默认勾选。应用会在显示幕布时请求保持屏幕点亮，可能更耗电。要恢复平常的空闲休眠设置，取消勾选，或在[配置文件](#tips)中把 `keep_awake_while_active` 设为 `false`。只改一次可用 `agent-curtain on --no-keep-awake`。合盖、主动锁屏和系统安全策略仍然有效。
+<a name="controls"></a>
+
+### 不用终端，调速度、帧率和防休眠
+
+**开启幕布前**点菜单栏图标，按需求选下面三项。设置会自动保存。
+
+| 你的场景 | 3D 动画速度 | 渲染帧率 | 电源与防休眠 |
+| --- | --- | --- | --- |
+| 日常看慢悠悠的风景 | 舒缓 0.5× | 智能自适应 Auto | 跟随幕布防休眠 |
+| 想试试 ProMotion 流畅度 | 标准 1.0× | 120 fps ProMotion | 限时 1 小时，建议插电 |
+| 在外面想省电 | 静止 0× | 静态省电 Static | 关闭防休眠 |
+
+**速度**决定景物走多快，最快的「轻快」是 1.5 倍速。**帧率**决定一秒画几次。Auto 默认目标 60 fps，系统低电量模式下自动降至 30 fps。也可以选 120、60、30 或 15 fps。菜单顶部会写主屏上限，[SceneKit 会按屏幕能力调整](https://developer.apple.com/documentation/scenekit/scnview/preferredframespersecond)，60 Hz 屏幕最多显示 60 fps。实际流畅度还取决于场景和电脑负载。「静止」「静态省电」和 macOS「减弱动态效果」都会暂停连续动画。想恢复动态，记得检查这三处。
+
+**任务大概还要一小时？** 选「电源与防休眠 → 限时 1 小时」。应用会临时请求屏幕和 Mac 都不因空闲休眠。从开启幕布或在幕布显示时选定限时档开始计时，重选限时档会重新计时。**到点只释放两项请求，幕布依然显示**，之后机器按系统设置自然息屏、休眠或锁屏。默认「跟随幕布防休眠」也适用于预览。希望照常节能就选「关闭防休眠」。
+
+**用电池时**，建议勾选「低电量保护」。未插电且电量小于等于 20% 时自动暂停防休眠。在「保护阈值」里可以选 10%、20% 或 30%。插电后若未到期，会恢复防休眠。保护期间计时照常走。菜单能看到电源、电量（如有）、暂停原因和剩余时间。点「打开系统锁屏设置…」可查看 Mac 自己的策略。正式幕布期间会隐藏这个入口、诊断和退出。
+
+撤幕、请求锁屏、睡眠、切换会话或退出时，应用会释放临时请求。系统的长期电源设置不会变。长任务建议插电。防休眠无法阻止合盖睡眠、覆盖安全策略或保证网络不断线。
+
+<details>
+<summary>可选命令行操作与状态字段</summary>
+
+下面的示例会保存偏好。调整速度和帧率时，当前幕布不会撤下，镜头从当前位置继续。
+
+```bash
+agent-curtain speed slow
+agent-curtain fps 120
+agent-curtain power 1h
+agent-curtain power guard 20
+agent-curtain status --json
+agent-curtain doctor --json
+```
+
+省略参数值即可查询。`speed` 可选 `still`、`slow`、`normal`（默认）、`brisk`。`fps` 可选 `auto`、`120`、`60`、`30`、`15`、`static`。`power curtain` 跟随幕布，`power off` 允许自动休眠，限时可选 `30m`、`1h`、`2h`、`4h`。`power guard` 可选 `10`、`20`、`30`，`0` 关闭保护。仅这一次允许自动休眠可用 `agent-curtain on --no-keep-awake`。
+
+查看 status 的 `data` 或 doctor 的 `data.status`。`display_max_hz` 是屏幕上限。`motion_speed`、`frame_rate` 是已保存的档位。`power_source`、`battery_percent`（如有）、`low_power_mode` 是电源、电量和低电量模式。`keep_awake_active` 表示两项防休眠请求是否都生效，`keep_awake_remaining_minutes` 是限时剩余分钟数。即使幕布还在，`keep_awake_reason` 也可能是 `low_battery`（电量过低）或 `expired`（已到期）。
+
+</details>
 
 <a name="agents"></a>
 
-## 第四步：搭配 agent-desktop 与主流 AI Agent
+## 第四步：搭配 AI 桌面智能体
 
-Antigravity、Claude Code、Codex 和 Gemini CLI 都可以在允许执行本机命令时使用这套流程。先完成[命令行设置](#cli)，再按 [agent-desktop 的说明](https://github.com/vercel-labs/agent-desktop) 安装工具、检查辅助功能权限。幕布不会代替工具申请权限。
+无论你使用豆包（Doubao）、WorkBuddy、Antigravity、Codex、Claude Computer Use、Claude Code、OpenClaw、agent-desktop、Peekaboo、Gemini CLI 及浏览器自动化工具中的哪一种，先确认它怎么操作应用。能直接读取控件或网页内容的模式通常更合适。依赖整屏截图的模式可能只看到幕布。各工具需要各自的权限。
+
+下面用 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 示范。若助手支持执行本机命令，先完成[命令行设置](#cli)，再按工具说明安装并检查辅助功能权限。
 
 **可选：教 AI 识别幕布。** 在装有 Node.js 和 `npx` 的项目终端中执行下面一行，按提示选择你的 AI 工具。这个[配套 Skill](../skills/agent-curtain/SKILL.md) 是一份操作说明，应用和 agent-desktop 仍需单独安装。详见 [Skills 安装工具](https://github.com/vercel-labs/skills)。
 
@@ -201,13 +243,18 @@ agent-curtain exec --curtain --keep-curtain -- agent-desktop snapshot --app Find
   "key": "P",
   "additional": "K",
   "theme": "random",
-  "keep_awake_while_active": false
+  "motion_speed": "slow",
+  "frame_rate": "auto",
+  "power_mode": "timed",
+  "keep_awake_minutes": 60,
+  "keep_awake_while_active": true,
+  "low_battery_guard_percent": 20
 }
 ```
 
-这个例子将主快捷键换成 **⌃⌘P**，另加 **⌃⌘K**，开启随机轮换，允许自动息屏。只想换字母就只改 `key`。两个字母必须不同，使用英文字母，Q 留给苹果锁屏。若快捷键冲突，两组都可能失效。检查菜单「启用应用快捷键」与「状态诊断…」。
+这个例子将主快捷键换成 **⌃⌘P**，另加 **⌃⌘K**，开启随机轮换、舒缓速度和 1 小时防休眠。旧配置没有 `power_mode` 时沿用 `keep_awake_while_active`。两个字段都有时以 `power_mode` 为准。只想换字母就只改 `key`。两个字母必须不同，使用英文字母，Q 留给苹果锁屏。若快捷键冲突，两组都可能失效。检查菜单「启用应用快捷键」与「状态诊断…」。
 
-**多屏和电池。** 主屏用 Metal 渲染 3D，目标每秒 60 帧，低电量模式下为 30 帧。开启 macOS「减弱动态效果」后改为静态构图。副屏显示同色系渐变，加载场景时主屏也会先显示渐变。想让每块屏幕全黑，选 Minimal。
+**多屏和电池。** 主屏用 Metal 渲染 3D，Auto 档目标每秒 60 帧，低电量模式下为 30 帧。开启 macOS「减弱动态效果」后改为静态构图。副屏显示同色系渐变，加载场景时主屏也会先显示渐变。想让每块屏幕全黑，选 Minimal。
 
 **为什么新来的 AI 也可能认得它？** 窗口标题里写了 `AgentCurtain [DO NOT CLOSE ...]`，辅助功能说明提醒 AI 直接操作目标应用，把退出按钮留给本机用户。软件可能忽略这条提示，请给 AI 明确指令。
 

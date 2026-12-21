@@ -1,17 +1,28 @@
 import Foundation
 
 public struct CurtainConfig: Codable, Equatable {
-  public let enabled: Bool
+  public private(set) var enabled: Bool
   public let additional: String?
   public let key: String?
   public var theme: Theme
-  public var keep_awake_while_active: Bool
+  public internal(set) var keep_awake_while_active: Bool
+  public internal(set) var motion_speed: MotionSpeed
+  public internal(set) var frame_rate: FrameRate
+  public internal(set) var power_mode: PowerMode
+  public internal(set) var keep_awake_minutes: Int
+  public internal(set) var low_battery_guard_percent: Int
   public init(
     enabled: Bool = true, additional: String? = nil, key: String? = nil, theme: Theme = .aurelia,
-    keepAwake: Bool = true
+    keepAwake: Bool = true, motionSpeed: MotionSpeed = .normal, frameRate: FrameRate = .auto,
+    powerMode: PowerMode? = nil, keepAwakeMinutes: Int = 60, guardPercent: Int = 20
   ) {
     self.theme = theme
-    keep_awake_while_active = keepAwake
+    motion_speed = motionSpeed
+    frame_rate = frameRate
+    power_mode = powerMode ?? (keepAwake ? .curtain : .off)
+    keep_awake_while_active = power_mode != .off
+    keep_awake_minutes = keepAwakeMinutes
+    low_battery_guard_percent = guardPercent
     self.key = key
     self.enabled = enabled
     self.additional = additional
@@ -23,12 +34,23 @@ public struct CurtainConfig: Codable, Equatable {
       additional: try values.decodeIfPresent(String.self, forKey: .additional),
       key: try values.decodeIfPresent(String.self, forKey: .key),
       theme: try values.decodeIfPresent(Theme.self, forKey: .theme) ?? .aurelia,
-      keepAwake: try values.decodeIfPresent(Bool.self, forKey: .keep_awake_while_active) ?? true)
+      keepAwake: try values.decodeIfPresent(Bool.self, forKey: .keep_awake_while_active) ?? true,
+      motionSpeed: try values.decodeIfPresent(MotionSpeed.self, forKey: .motion_speed) ?? .normal,
+      frameRate: try values.decodeIfPresent(FrameRate.self, forKey: .frame_rate) ?? .auto,
+      powerMode: try values.decodeIfPresent(PowerMode.self, forKey: .power_mode),
+      keepAwakeMinutes: try values.decodeIfPresent(Int.self, forKey: .keep_awake_minutes) ?? 60,
+      guardPercent: try values.decodeIfPresent(Int.self, forKey: .low_battery_guard_percent) ?? 20)
   }
   public var letters: [String] {
     [(key ?? "L").uppercased()] + (additional.map { [$0.uppercased()] } ?? [])
   }
   public func validated() throws -> Self {
+    guard PowerPreset.allCases.contains(where: { $0.minutes == keep_awake_minutes }),
+      (0...100).contains(low_battery_guard_percent)
+    else {
+      throw CurtainError(
+        "invalid_power", "Expected 30, 60, 120 or 240 minutes and a guard from 0 to 100%.")
+    }
     for key in [key, additional].compactMap({ $0 }) {
       guard key.utf8.count == 1, let byte = key.utf8.first,
         (65...90).contains(byte) || (97...122).contains(byte),
@@ -42,9 +64,9 @@ public struct CurtainConfig: Codable, Equatable {
     return self
   }
   public func withEnabled(_ enabled: Bool) -> Self {
-    Self(
-      enabled: enabled, additional: additional, key: key, theme: theme,
-      keepAwake: keep_awake_while_active)
+    var next = self
+    next.enabled = enabled
+    return next
   }
 }
 

@@ -8,9 +8,11 @@ final class Artwork: NSView {
   private static let builder = DispatchQueue(label: "dev.agentcurtain.models", qos: .userInitiated)
   private var diorama: Diorama?
   private var renderer: SCNView?
+  private var plan: Presentation
   private var stopped = false
 
   init(frame: NSRect, theme: Theme, plan: Presentation) {
+    self.plan = plan
     super.init(frame: frame)
     guard plan.background != .black else { return }
     let gradient = CAGradientLayer()
@@ -27,14 +29,14 @@ final class Artwork: NSView {
       guard self != nil else { return }
       let art = autoreleasepool { Diorama(theme: theme, aspect: aspect) }
       DispatchQueue.main.async { [weak self] in
-        self?.install(art, plan: plan)
+        self?.install(art)
       }
     }
   }
   required init?(coder: NSCoder) { nil }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  private func install(_ art: Diorama, plan: Presentation) {
+  private func install(_ art: Diorama) {
     guard !stopped, window != nil else { return }
     let view = SCNView(
       frame: bounds,
@@ -43,16 +45,24 @@ final class Artwork: NSView {
     view.backgroundColor = .black
     view.antialiasingMode = .multisampling4X
     view.allowsCameraControl = plan.allowsCameraControl
-    view.preferredFramesPerSecond = plan.framesPerSecond
     view.autoenablesDefaultLighting = false
     view.scene = art.scene
     view.pointOfView = art.camera
     diorama = art
     renderer = view
-    if plan.animated { view.delegate = art }
+    addSubview(view)
+    apply(plan)
+  }
+
+  func apply(_ plan: Presentation) {
+    self.plan = plan
+    guard let view = renderer, let art = diorama else { return }
+    art.setSpeed(plan.speedMultiplier)
+    view.preferredFramesPerSecond = plan.framesPerSecond
+    view.delegate = plan.animated ? art : nil
     view.isPlaying = plan.animated
     view.rendersContinuously = plan.animated
-    addSubview(view)
+    // Request one frame even when continuous updates are suspended.
     view.needsDisplay = true
   }
 

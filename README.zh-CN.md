@@ -1,14 +1,14 @@
 # AgentCurtain
 
-[English](README.md) · **[📖 保姆级使用指南（5 分钟上手）](docs/USER_GUIDE.zh-CN.md)** · [下载 v0.3.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.1) · macOS 14 及以上版本 · Apple Silicon · MIT
+[English](README.md) · **[📖 保姆级使用指南（5 分钟上手）](docs/USER_GUIDE.zh-CN.md)** · [下载 v0.4.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.0) · macOS 14 及以上版本 · Apple Silicon · MIT
 
-面向 macOS 桌面 Agent 的多屏隐私幕布。按 **⌃⌘L** 遮住所有显示器，让 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 通过辅助功能树操作应用。落在幕布空白处的普通点击由窗口接收，不会关闭幕布。
+AgentCurtain 是面向所有 macOS AI 桌面智能体的独立开源隐私幕布。按 **⌃⌘L**，六套原生 Metal 3D 场景为桌面遮挡视线，支持最高 120 fps、限时防休眠和退出时锁屏。后台工具仍可通过辅助功能或浏览器接口操作目标应用。
 
 > **幕布背后的 Mac 仍处于解锁状态。** 本机退出正式幕布时会请求系统锁屏。预览结束和显式 CLI 撤幕可能直接显示桌面。离开工位时请按 **⌃⌘Q** 锁定 macOS。AgentCurtain 不索取凭据、不修改系统认证设置，也不安装全局输入过滤器。
 
 **第一次用？** 跟着[图文指南](docs/USER_GUIDE.zh-CN.md#install)安装，再从菜单栏选「预览 4 秒」。预览结束直接回到桌面。
 
-## v0.3.1 幕布主题
+## v0.4.0 幕布主题
 
 <table>
   <tr>
@@ -27,7 +27,9 @@
 
 ## 安装和试用
 
-下载 DMG、ZIP 或 tar.gz，用 `SHA256SUMS.txt` 对应条目校验文件。把 `AgentCurtain.app` 复制到“应用程序”后打开。菜单栏图标提供 4 秒预览、快捷键开关、诊断与退出。公开发行包采用临时签名，未经 Apple 公证。若系统阻止打开，请先[核对下载文件并查看提示](docs/USER_GUIDE.zh-CN.md#first-open)。
+升级时先退出旧版菜单栏应用。下载 `AgentCurtain-v0.4.0-macos-arm64.dmg`，对照[SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.0/SHA256SUMS.txt) 核对 SHA-256。
+
+也可下载 ZIP 或 tar.gz 并校验对应条目。把 `AgentCurtain.app` 复制到“应用程序”后打开。菜单栏图标提供 4 秒预览、快捷键开关、诊断与退出。公开发行包采用临时签名，未经 Apple 公证。若系统阻止打开，请先[核对下载文件并查看提示](docs/USER_GUIDE.zh-CN.md#first-open)。
 
 发行包包含 `bin/agent-curtain` 和短别名软链 `bin/curtain`。便携使用时请保留同级的应用。如果只复制了应用，可使用内置 CLI。
 
@@ -56,23 +58,45 @@ agent-curtain off
 
 `status --json` 中的 `data.theme` 是保存的偏好。`data.active_theme` 是实际选中的场景，收起后仍显示最近一次结果。菜单栏应用重启后，首次开启前该字段为 `null`。请用 `data.curtain_visible` 判断幕布是否可见。
 
-主屏使用原生 SceneKit 与 Metal，开启 4 倍多重采样抗锯齿。Swift 几何模型、物理材质、Core Graphics 贴图和 HDR 泛光均在本机生成，不依赖外部美术资源。透明输入层隔开了指针和镜头，拖拽不会旋转模型。副屏只显示同色系渐变。主屏在模型加载期间或 Metal 不可用时也显示渐变。默认目标帧率为 60 fps，低电量模式下为 30 fps。开启“减弱动态效果”后改用静态构图。
+主屏使用原生 SceneKit 与 Metal，开启 4 倍多重采样抗锯齿。Swift 几何模型、物理材质、Core Graphics 贴图和 HDR 泛光均在本机生成，不依赖外部美术资源。透明输入层隔开了指针和镜头，拖拽不会旋转模型。副屏只显示同色系渐变。主屏在模型加载期间或 Metal 不可用时也显示渐变。
 
-### 幕布期间防止自动息屏
+### 在菜单栏调速、选帧率、管理电源
 
-此选项默认开启，预览和极简纯黑主题也适用。菜单栏开关会保存偏好，`on --no-keep-awake` 只对本次幕布生效。应用只在幕布显示期间申请[防止显示器因空闲休眠的断言](https://developer.apple.com/documentation/iokit/kiopmassertiontypepreventuseridledisplaysleep)，可能增加耗电。主动锁屏、合盖睡眠和系统安全策略仍然有效。收起幕布、锁屏、睡眠、切换会话或退出时，应用释放自己持有的断言。
+打开幕布前点菜单栏图标即可设置。通过菜单或命令修改的偏好会自动保存。调整速度和帧率时，正在显示的幕布会保留，镜头从当前位置继续。省略最后的参数即可查询。
 
-用 `agent-curtain status --json` 查看配置主题 `data.theme`、本次偏好 `data.keep_awake_while_active` 和实际持有状态 `data.keep_awake_active`。若申请失败，幕布仍显示，`doctor` 会报告问题。
+| 菜单 | 命令 | 效果 |
+| --- | --- | --- |
+| 3D 动画速度 | `agent-curtain speed [still\|slow\|normal\|brisk]` | 静止 0×、舒缓 0.5×、标准 1×（默认）、轻快 1.5× |
+| 渲染帧率 | `agent-curtain fps [auto\|120\|60\|30\|15\|static]` | 默认 Auto 目标 60 fps，低电量模式下 30 fps。Static 保持静态构图 |
+| 电源与防休眠 | `agent-curtain power [off\|curtain\|30m\|1h\|2h\|4h]` | 允许自动休眠、跟随幕布（默认），或限时 30 分钟、1、2、4 小时 |
+| 低电量保护 | `agent-curtain power guard [0\|10\|20\|30]` | 仅电池供电且电量小于等于阈值时释放，默认 20%，0 关闭保护 |
 
-以下配置选择夕凪，并允许显示器按系统空闲设置休眠。直接编辑 `~/.config/agent-curtain/config.json` 后请重启应用。
+**120 fps ProMotion** 是最高目标档位。[SceneKit 会根据屏幕能力选择实际帧率](https://developer.apple.com/documentation/scenekit/scnview/preferredframespersecond)。60 Hz 屏幕最高 60 fps，实际表现还取决于 GPU 负载。「静止」「静态省电」或系统「减弱动态效果」都会暂停连续渲染。恢复动画时请检查这三项。
+
+幕布显示期间（含预览），应用通过 IOKit 临时请求显示器和系统都不因空闲而休眠。限时从开启幕布或重新选择限时档开始计算。**时间到只释放两项请求，幕布仍在。** 触发低电量保护会暂停防休眠，插电后若未到期就自动恢复。撤幕、请求锁屏、睡眠、切换会话或退出时释放。`on --no-keep-awake` 只对本次关闭防休眠。应用不改系统长期设置。合盖、安全策略及网络中断仍可能影响任务。
+
+在 `status --json` 的 `data` 或 `doctor --json` 的 `data.status` 下查看 `motion_speed`、`frame_rate`、`display_max_hz`、`power_source`、`battery_percent`（如有）、`low_power_mode`、`keep_awake_active`、`keep_awake_remaining_minutes` 和 `keep_awake_reason`。`expired` 表示到期，`low_battery` 表示触发保护。正式幕布期间菜单隐藏系统设置、诊断和退出。
+
+原来的 `~/.config/agent-curtain/config.json` 仍可用。缺少 `power_mode` 时，旧版 `keep_awake_while_active: false` 会沿用关闭状态。明确填写 `power_mode` 时以它为准。以下示例限时 1 小时，手动编辑后请重启应用。
 
 ```json
-{"enabled":true,"key":"L","theme":"yunagi","keep_awake_while_active":false}
+{
+  "enabled": true,
+  "key": "P",
+  "additional": "K",
+  "theme": "random",
+  "motion_speed": "slow",
+  "frame_rate": "auto",
+  "power_mode": "timed",
+  "keep_awake_minutes": 60,
+  "keep_awake_while_active": true,
+  "low_battery_guard_percent": 20
+}
 ```
 
 幕布窗口标题和辅助功能帮助会向桌面工具说明这是用户主动开启的防窥层。其他软件可能忽略这些提示。Agent 应直接操作目标应用，将右下角退出按钮留给本地用户。
 
-### v0.3.1 正式幕布退出时锁屏
+### v0.4.0 正式幕布退出时锁屏
 
 | 操作 | 正式幕布（`mode: privacy`） | 预览（`mode: preview`） |
 | --- | --- | --- |
@@ -82,7 +106,7 @@ agent-curtain off
 | ⌃⌘Q | 原生系统锁屏 | 原生系统锁屏 |
 | `off` 或 `stop` | 直接撤幕，不请求锁屏 | 结束预览 |
 
-应用先释放防息屏断言，再调用私有入口 `SACLockScreenImmediate`。即使调用成功，也要等到锁屏通知、检测到会话已锁定或会话切走才撤幕。返回时通过 macOS 原生 Touch ID 或密码解锁。应用始终保留系统 ⌃⌘Q 快捷键。
+应用先释放显示器和系统的防休眠断言，再调用私有入口 `SACLockScreenImmediate`。即使调用成功，也要等到锁屏通知、检测到会话已锁定或会话切走才撤幕。返回时通过 macOS 原生 Touch ID 或密码解锁。应用始终保留系统 ⌃⌘Q 快捷键。
 
 若找不到私有入口，应用会通过 `pmset displaysleepnow` 请求显示器休眠。[唤醒时何时需要密码取决于 Mac 的设置](https://support.apple.com/zh-cn/guide/mac-help/mchlp2270/mac)。等待锁屏期间，单凭休眠不能确认锁屏。若请求失败或 2 秒后仍未确认，幕布会继续显示，右下角提示**请按 ⌃⌘Q 锁定 Mac**。超时只触发提示，不会撤幕。
 
@@ -90,7 +114,9 @@ agent-curtain off
 
 空白处点击、拖动和滚动不会退出。幕布窗口有焦点时会在本应用内处理 ⌘Q、⌘W、⌘H 和 ⌘M。其他应用有焦点时依然处理自己的快捷键。正式幕布期间菜单隐藏“退出”和“状态诊断”，避免意外撤幕。应用崩溃、进程被强制结束或同账户其他进程操作仍可能露出桌面。
 
-## 搭配 agent-desktop
+## 搭配桌面智能体与浏览器自动化
+
+适用场景包括豆包（Doubao）、WorkBuddy、Antigravity、Codex、Claude Computer Use、Claude Code、OpenClaw、agent-desktop、Peekaboo、Gemini CLI 及浏览器自动化工具。兼容性取决于具体操作方式，整屏视觉模式可能只看到幕布。下面以 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 为例。
 
 ```bash
 agent-curtain exec -- agent-desktop status
@@ -142,7 +168,7 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 使用 `exec --json` 时，子进程标准输出会转到标准错误，标准输出只保留一份 JSON。即使 `ok` 为真也应检查子进程退出码。
 
 ```json
-{"version":"0.3.1","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.4.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## 配置与限制
@@ -162,7 +188,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.3.1
+./scripts/package-release.sh 0.4.0
 ```
 
 单元测试用协议替身模拟窗口、会话、权限、快捷键、配置、电源断言、锁屏请求和子进程。套接字测试使用私有临时目录。冒烟测试仅查询帮助、状态和诊断，不启动真实幕布、注册快捷键或锁屏。

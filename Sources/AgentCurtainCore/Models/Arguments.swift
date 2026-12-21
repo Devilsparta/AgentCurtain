@@ -7,6 +7,10 @@ public struct Arguments {
       start | daemon | stop
       on [--theme NAME] [--no-keep-awake] | off | toggle
       theme [\(Theme.allCases.map(\.rawValue).joined(separator: "|"))]
+      speed [still|slow|normal|brisk]
+      fps [auto|120|60|30|15|static]
+      power [off|curtain|30m|1h|2h|4h]
+      power guard [0|10|20|30]
       lock                                  alias for on, visual privacy only
       preview [--duration 4] [--theme NAME]
       status | doctor
@@ -25,6 +29,7 @@ public struct Arguments {
   public private(set) var curtain = false
   public private(set) var keepCurtain = false
   public let child: [String]
+  public private(set) var change: PreferenceChange?
   public private(set) var theme: Theme?
   public private(set) var noKeepAwake = false
 
@@ -33,6 +38,7 @@ public struct Arguments {
     let names = options.filter { $0 != "--json" }
     var name = names.first ?? "--help"
     if name == "hotkey", names.count >= 2 { name += " " + names[1] }
+    if name == "power", names.dropFirst().first == "guard" { name = "power guard" }
     return (name, options.contains("--json"))
   }
 
@@ -41,7 +47,7 @@ public struct Arguments {
     let index = args.firstIndex(of: "--") ?? args.count
     child = Array(args.dropFirst(index + 1))
     var flags = args.prefix(index).filter { $0 != "--json" }.dropFirst(
-      command.hasPrefix("hotkey ") ? 2 : 1)
+      command.contains(" ") ? 2 : 1)
     func usage(_ message: String) -> CurtainError {
       CurtainError("usage", message, "See agent-curtain --help.")
     }
@@ -49,6 +55,20 @@ public struct Arguments {
     switch command {
     case "--help", "help", "doctor", "status", "start", "daemon", "stop", "hide", "off", "toggle",
       "hotkey status", "hotkey enable", "hotkey restore":
+      allowed = []
+    case "speed", "fps", "power", "power guard":
+      if let value = flags.popFirst() {
+        switch command {
+        case "speed": change = MotionSpeed(rawValue: value).map(PreferenceChange.speed)
+        case "fps": change = FrameRate(rawValue: value).map(PreferenceChange.fps)
+        case "power": change = PowerPreset(rawValue: value).map(PreferenceChange.power)
+        default:
+          if ["0", "10", "20", "30"].contains(value), let percent = Int(value) {
+            change = .guardPercent(percent)
+          }
+        }
+        guard change != nil else { throw usage("Invalid value for \(command).") }
+      }
       allowed = []
     case "theme":
       if let value = flags.popFirst() {
