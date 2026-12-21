@@ -1,14 +1,33 @@
 # AgentCurtain
 
-[English](README.md) · [下载 v0.3.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.1) · macOS 14 及以上版本 · Apple Silicon · MIT
+[English](README.md) · **[📖 保姆级使用指南（5 分钟上手）](docs/USER_GUIDE.zh-CN.md)** · [下载 v0.3.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.1) · macOS 14 及以上版本 · Apple Silicon · MIT
 
 面向 macOS 桌面 Agent 的多屏隐私幕布。按 **⌃⌘L** 遮住所有显示器，让 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 通过辅助功能树操作应用。落在幕布空白处的普通点击由窗口接收，不会关闭幕布。
 
-> **幕布背后的 Mac 仍处于解锁状态。** 本机退出正式幕布时会请求系统锁屏。预览结束和显式 CLI 撤幕可能直接显示桌面。 离开工位时请按 **⌃⌘Q** 锁定 macOS。AgentCurtain 不索取凭据、不修改系统认证设置，也不安装全局输入过滤器。
+> **幕布背后的 Mac 仍处于解锁状态。** 本机退出正式幕布时会请求系统锁屏。预览结束和显式 CLI 撤幕可能直接显示桌面。离开工位时请按 **⌃⌘Q** 锁定 macOS。AgentCurtain 不索取凭据、不修改系统认证设置，也不安装全局输入过滤器。
+
+**第一次用？** 跟着[图文指南](docs/USER_GUIDE.zh-CN.md#install)安装，再从菜单栏选「预览 4 秒」。预览结束直接回到桌面。
+
+## v0.3.1 幕布主题
+
+<table>
+  <tr>
+    <td width="33%" align="center"><a href="docs/assets/aurelia.jpg"><img src="docs/assets/aurelia.jpg" alt="玻璃尖塔与列车悬在云海之上，金蓝光环交错"></a><br><strong>云穹浮空城 · Aurelia</strong></td>
+    <td width="33%" align="center"><a href="docs/assets/yunagi.jpg"><img src="docs/assets/yunagi.jpg" alt="夕阳映红海面，红白灯塔守着山坡上的小镇"></a><br><strong>夕凪海滨町 · Yunagi</strong></td>
+    <td width="33%" align="center"><a href="docs/assets/kyoto.jpg"><img src="docs/assets/kyoto.jpg" alt="月色下的朱桥、枫树与亮着暖灯的茶室"></a><br><strong>雨夜禅庭 · Kyoto</strong></td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><a href="docs/assets/solaris.jpg"><img src="docs/assets/solaris.jpg" alt="层层黄铜刻度环围绕金色恒星和带环行星"></a><br><strong>黄金星象仪 · Solaris</strong></td>
+    <td width="33%" align="center"><a href="docs/assets/aurora.jpg"><img src="docs/assets/aurora.jpg" alt="翠绿极光下的雪峰、冰湖与亮着灯的尖顶木屋"></a><br><strong>极光冰屿 · Aurora</strong></td>
+    <td width="33%" align="center"><a href="docs/assets/cyber.jpg"><img src="docs/assets/cyber.jpg" alt="青色和品红霓虹照亮雨夜楼群与双层高架"></a><br><strong>霓虹雨塔 · Cyber</strong></td>
+  </tr>
+</table>
+
+在「幕布主题」中选择场景。默认是 **Aurelia**，**Random** 每次从六景中抽取，跳过上一景。**Minimal** 让所有屏幕保持纯黑，无 3D 动画。点击图片查看 1280 × 720 原图。
 
 ## 安装和试用
 
-下载 DMG、ZIP 或 tar.gz，用 `SHA256SUMS.txt` 对应条目校验文件。把 `AgentCurtain.app` 复制到“应用程序”后打开。菜单栏图标提供 4 秒预览、快捷键开关、诊断与退出。公开发行包采用临时签名，未经 Apple 公证。若 Gatekeeper 阻止运行，可以审阅源码后自行构建。
+下载 DMG、ZIP 或 tar.gz，用 `SHA256SUMS.txt` 对应条目校验文件。把 `AgentCurtain.app` 复制到“应用程序”后打开。菜单栏图标提供 4 秒预览、快捷键开关、诊断与退出。公开发行包采用临时签名，未经 Apple 公证。若系统阻止打开，请先[核对下载文件并查看提示](docs/USER_GUIDE.zh-CN.md#first-open)。
 
 发行包包含 `bin/agent-curtain` 和短别名软链 `bin/curtain`。便携使用时请保留同级的应用。如果只复制了应用，可使用内置 CLI。
 
@@ -19,20 +38,7 @@ agent-curtain doctor --json
 agent-curtain preview --duration 4
 ```
 
-## v0.3.1 幕布主题
-
-从菜单栏的**幕布主题**子菜单选择，或直接使用 CLI。
-
-| 名称 | 主屏幕效果 |
-| --- | --- |
-| `aurelia` 云穹浮空城（默认） | 白瓷浮岛、水晶尖塔、花园、磁悬浮列车和反向公转的光环，镜头约 56 秒环绕一周 |
-| `yunagi` 夕凪海滨町 | 暮色中的坡道小町，电车沿海堤缓行，灯塔旋转，海面泛起暖色波光，镜头约 60 秒环绕一周 |
-| `kyoto` 雨夜禅庭 | 雾山月色下，茶室与石灯笼照亮朱桥，锦鲤游过雨滴泛起的涟漪 |
-| `solaris` 黄金星象仪 | 黄铜刻度环反向旋转，四颗行星和一颗小卫星围绕发光的恒星运行 |
-| `aurora` 极光冰屿 | 极光丝带在雪峰上方起伏，林间木屋和栈道映亮冰湖 |
-| `cyber` 霓虹雨塔 | 雨夜霓虹映上街道，车流沿两层高架和空中航线巡航 |
-| `random` 随机轮换 | 每次开启时从六个 3D 世界中抽取一个，跳过上一次显示的主题，永远不会抽到纯黑 |
-| `minimal` 极简纯黑 | 所有显示器纯黑，不创建 SceneKit 视图或运行动画循环 |
+### 用命令行切换主题
 
 ```bash
 agent-curtain theme

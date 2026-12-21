@@ -7,12 +7,14 @@ name="AgentCurtain-v$version-macos-arm64"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 target="$stage/$name"
-mkdir -p "$target/bin" dist/release
+mkdir -p "$target/bin" "$target/docs/assets" dist/release
 cp -p dist/bin/agent-curtain "$target/bin/"
 ln -s agent-curtain "$target/bin/curtain"
 ditto --norsrc --noextattr dist/AgentCurtain.app "$target/AgentCurtain.app"
 cp LICENSE README.md README.zh-CN.md "$target/"
 cp -R skills "$target/"
+cp docs/USER_GUIDE*.md "$target/docs/"
+cp docs/assets/*.jpg "$target/docs/assets/"
 for item in "$target/bin/agent-curtain" "$target/AgentCurtain.app"; do
   codesign --verify --deep --strict "$item"
 done

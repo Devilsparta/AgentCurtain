@@ -1,14 +1,33 @@
 # AgentCurtain
 
-[简体中文](README.zh-CN.md) · [Download v0.3.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.1) · macOS 14+ · Apple Silicon · MIT
+[简体中文](README.zh-CN.md) · **[📖 User Guide (5-Minute Quick Start)](docs/USER_GUIDE.md)** · [Download v0.3.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.1) · macOS 14+ · Apple Silicon · MIT
 
 A multi-display privacy curtain for macOS computer-use agents. Press **⌃⌘L** to cover the displays while [agent-desktop](https://github.com/vercel-labs/agent-desktop) works with an app's accessibility tree. Ordinary clicks on the curtain stay in the window and leave it open.
 
 > **Your Mac stays unlocked behind the curtain.** Local exit from a full curtain requests macOS lock. Previews and explicit CLI removal can reveal the desktop. Press **⌃⌘Q** to lock macOS before leaving the computer unattended. AgentCurtain never asks for credentials, changes authentication settings or installs a global input filter.
 
+**New here?** Follow the [installation guide](docs/USER_GUIDE.md#install), then choose **Preview for 4 seconds** in the menu bar. The preview returns you directly to your desktop.
+
+## Themes in v0.3.1
+
+<table>
+  <tr>
+    <td width="33%" align="center"><a href="docs/assets/aurelia.jpg"><img src="docs/assets/aurelia.jpg" alt="Glass towers and a train above the clouds, framed by gold and blue rings"></a><br><strong>Aurelia</strong></td>
+    <td width="33%" align="center"><a href="docs/assets/yunagi.jpg"><img src="docs/assets/yunagi.jpg" alt="A red and white lighthouse beside a hillside town at sunset"></a><br><strong>Yunagi</strong></td>
+    <td width="33%" align="center"><a href="docs/assets/kyoto.jpg"><img src="docs/assets/kyoto.jpg" alt="A vermilion bridge, maples and a lantern-lit tea house in moonlight"></a><br><strong>Kyoto</strong></td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><a href="docs/assets/solaris.jpg"><img src="docs/assets/solaris.jpg" alt="Graduated brass rings around a golden sun and a ringed planet"></a><br><strong>Solaris</strong></td>
+    <td width="33%" align="center"><a href="docs/assets/aurora.jpg"><img src="docs/assets/aurora.jpg" alt="Green northern lights over snowy peaks, a frozen lake and a lit cabin"></a><br><strong>Aurora</strong></td>
+    <td width="33%" align="center"><a href="docs/assets/cyber.jpg"><img src="docs/assets/cyber.jpg" alt="Cyan and magenta neon over high-rises and twin elevated roads in the rain"></a><br><strong>Cyber</strong></td>
+  </tr>
+</table>
+
+Choose **Curtain theme** in the menu bar. Start with **Aurelia** (the default), try **Random** for a different scene each time, or pick **Minimal** for black screens without animation. Click any image for the 1280 × 720 render.
+
 ## Install and try
 
-Download the DMG, ZIP or tar.gz and compare its SHA-256 hash with the matching entry in `SHA256SUMS.txt`. Copy `AgentCurtain.app` to Applications and open it. The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit. The published builds are ad-hoc signed and have not been notarized. If Gatekeeper blocks a download, build locally from a reviewed checkout.
+Download the DMG, ZIP or tar.gz and compare its SHA-256 hash with the matching entry in `SHA256SUMS.txt`. Copy `AgentCurtain.app` to Applications and open it. The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit. The published builds are ad-hoc signed and have not been notarized. If macOS blocks the app, [check the download and read the warning](docs/USER_GUIDE.md#first-open).
 
 The package includes `bin/agent-curtain` and its symlink `bin/curtain`. Keep the app beside `bin` when using the portable layout. If you copied only the app, use the embedded CLI.
 
@@ -19,20 +38,7 @@ agent-curtain doctor --json
 agent-curtain preview --duration 4
 ```
 
-## Themes in v0.3.1
-
-Use **Curtain theme** in the menu bar or choose a theme from the CLI.
-
-| Name | Primary display |
-| --- | --- |
-| `aurelia` (default) | A floating porcelain city with glass towers, gardens, a maglev loop and counter-rotating rings. A full orbit takes 56 seconds. |
-| `yunagi` | A seaside town at sunset with a hillside tram, a rotating lighthouse and rippling reflections. A full orbit takes 60 seconds. |
-| `kyoto` | Koi circle a rain-dimpled pond beneath a vermilion bridge and lantern-lit tea house. |
-| `solaris` | A brass orrery with counter-rotating scales, four planets, a moon and a glowing sun. |
-| `aurora` | Shifting northern lights over snowy peaks, a fireside cabin and a frozen lake. |
-| `cyber` | Neon rain, rooftop beacons and traffic on two elevated roads and an aerial route. |
-| `random` | Pick one of the six 3D worlds on each activation. Skip the last scene and always exclude Minimal. |
-| `minimal` | A black curtain on every display. No SceneKit view or animation loop. |
+### Choose a theme from the command line
 
 ```bash
 agent-curtain theme
