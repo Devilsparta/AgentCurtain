@@ -64,10 +64,11 @@ struct ThemeTests {
     let second = try #require(f.controller.handle(Request(.show)).activeTheme)
     #expect(second != first)
     #expect(f.controller.handle(Request(.toggle)).activeTheme == second)
+    f.controller.sessionChanged(.screenLocked)
     let third = try #require(f.controller.handle(Request(.toggle)).activeTheme)
     #expect(third != second)
     #expect(f.store.config.theme == .random)
-    f.controller.dismiss()
+    _ = f.controller.handle(Request(.hide))
     f.desktop.broken = true
     #expect(f.controller.handle(Request(.show)).error != nil)
     #expect(f.controller.handle(Request(.status)).activeTheme == third)
@@ -84,13 +85,13 @@ struct ThemeTests {
     }
     #expect(try report()["active_theme"] is NSNull)
     _ = f.controller.handle(Request(.show, theme: .kyoto))
-    f.controller.dismiss()
+    _ = f.controller.handle(Request(.hide))
     let preview = f.controller.handle(Request(.preview, theme: .random))
     let actual = try #require(preview.activeTheme)
     #expect(actual != .kyoto && Theme.scenes.contains(actual))
     #expect(try report()["theme"] as? String == "kyoto")
     #expect(try report()["active_theme"] as? String == actual.rawValue)
-    f.controller.dismiss()
+    _ = f.controller.handle(Request(.hide))
     #expect(try report()["active_theme"] as? String == actual.rawValue)
     _ = f.controller.handle(Request(.show, theme: .random))
     #expect(try report()["theme"] as? String == "random")
@@ -152,7 +153,7 @@ struct ThemeTests {
     #expect(f.desktop.theme == .minimal)
     #expect(f.desktop.covers == 2)
     #expect(f.power.acquisitions == 1)
-    f.controller.dismiss()
+    _ = f.controller.handle(Request(.hide))
     #expect(f.controller.handle(Request(.show)).theme == .minimal)
   }
   @Test func previewOverrideExpires() {
@@ -238,8 +239,8 @@ struct PowerTests {
     try f.controller.refreshDisplays()
     _ = f.controller.handle(Request(.setTheme, theme: .minimal))
     #expect(f.power.active && f.power.acquisitions == 1)
-    f.controller.dismiss()
-    f.controller.dismiss()
+    _ = f.controller.handle(Request(.hide))
+    _ = f.controller.handle(Request(.hide))
     #expect(f.power.releases == 1)
   }
   @Test(arguments: [SessionEvent.screenLocked, .inactive, .sleep, .powerOff])
@@ -265,7 +266,7 @@ struct PowerTests {
     #expect(f.store.config.keep_awake_while_active)
     _ = f.controller.handle(Request(.setTheme, theme: .minimal))
     #expect(!f.power.active)
-    f.controller.dismiss()
+    _ = f.controller.handle(Request(.hide))
     _ = f.controller.handle(Request(.show))
     #expect(f.power.active)
   }
@@ -284,7 +285,7 @@ struct PowerTests {
     f.power.available = false
     let reply = f.controller.handle(Request(.show))
     #expect(reply.awakeActive == false && f.desktop.visible)
-    f.controller.dismiss()
+    _ = f.controller.handle(Request(.hide))
     #expect(f.power.releases == 0)
     f.power.available = true
     _ = f.controller.handle(Request(.show))
@@ -295,7 +296,8 @@ struct PowerTests {
   @Test func destructionReleases() {
     let f = Fixture()
     var controller: CurtainController? = CurtainController(
-      display: f.desktop, session: f.desktop, hotkeys: f.manager, power: f.power)
+      display: f.desktop, session: f.desktop, hotkeys: f.manager, power: f.power,
+      screenLocker: f.locker)
     _ = controller?.handle(Request(.show))
     #expect(f.power.active)
     controller = nil

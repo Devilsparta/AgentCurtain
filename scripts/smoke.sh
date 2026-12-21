@@ -4,8 +4,9 @@ cd "$(dirname "$0")/.."
 cli=./dist/bin/agent-curtain
 "$cli" --help
 "$cli" status --json | jq -e '
-  .ok and .command == "status" and .version == "0.3.0" and
+  .ok and .command == "status" and .version == "0.3.1" and
   (.data | .hotkey_hijacked == false and
+    (.lock_pending | type == "boolean") and (.security | contains("Control-Command-Q")) and
     (.theme | test("^(aurelia|yunagi|kyoto|solaris|aurora|cyber|minimal|random)$")) and
     has("active_theme") and (.active_theme == null or (.active_theme | test("^(aurelia|yunagi|kyoto|solaris|aurora|cyber|minimal)$"))) and
     (.keep_awake_active | type == "boolean") and

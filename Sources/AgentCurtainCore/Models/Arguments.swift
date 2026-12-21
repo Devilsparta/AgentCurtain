@@ -14,7 +14,8 @@ public struct Arguments {
       exec [--curtain] [--keep-curtain] [--json] -- COMMAND [ARG...]
       --help
 
-    Dismiss with Esc, the app shortcut, off or the lower-right exit button.
+    Esc, the app shortcut, the corner button and toggle request a Mac lock on exit.
+    Preview, off and stop dismiss without locking.
     A curtain is visual privacy only. Use Control-Command-Q to lock macOS.
     """
   public let command: String

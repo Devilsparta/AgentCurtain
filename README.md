@@ -1,10 +1,10 @@
 # AgentCurtain
 
-[简体中文](README.zh-CN.md) · [Download v0.3.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.0) · macOS 14+ · Apple Silicon · MIT
+[简体中文](README.zh-CN.md) · [Download v0.3.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.1) · macOS 14+ · Apple Silicon · MIT
 
 A multi-display privacy curtain for macOS computer-use agents. Press **⌃⌘L** to cover the displays while [agent-desktop](https://github.com/vercel-labs/agent-desktop) works with an app's accessibility tree. Ordinary clicks on the curtain stay in the window and leave it open.
 
-> **Your Mac remains unlocked.** Anyone can dismiss the curtain. Press **⌃⌘Q** to lock macOS before leaving the computer unattended. AgentCurtain never asks for credentials, changes authentication settings or installs a global input filter.
+> **Your Mac stays unlocked behind the curtain.** Local exit from a full curtain requests macOS lock. Previews and explicit CLI removal can reveal the desktop. Press **⌃⌘Q** to lock macOS before leaving the computer unattended. AgentCurtain never asks for credentials, changes authentication settings or installs a global input filter.
 
 ## Install and try
 
@@ -19,7 +19,7 @@ agent-curtain doctor --json
 agent-curtain preview --duration 4
 ```
 
-## Themes in v0.3.0
+## Themes in v0.3.1
 
 Use **Curtain theme** in the menu bar or choose a theme from the CLI.
 
@@ -66,15 +66,23 @@ For example, put the following in `~/.config/agent-curtain/config.json` to use Y
 
 Window titles and accessibility help identify the curtain as user-requested privacy protection. These descriptions are advisory. Other software may ignore them. Target the intended app directly and leave the corner exit button to the local user.
 
-### Getting back to your desktop
+### Lock on exit in v0.3.1
 
-- Press **Esc** when a curtain window has focus.
-- Press **⌃⌘L** again. The registered app shortcut works independently of which window has focus.
-- Move the pointer to the **lower-right corner of any display**. Click **Exit curtain (Esc)** when it fades in. Blank clicks, drags and scrolling do not dismiss the curtain.
-- Use **⌃⌘Q** to enter the real macOS lock screen. The app removes its windows on lock, session switch or sleep. Unlock through macOS as usual.
-- From a terminal use `agent-curtain off` or `agent-curtain stop`.
+| Action | Full curtain (`mode: privacy`) | Preview (`mode: preview`) |
+| --- | --- | --- |
+| Esc with focus, registered ⌃⌘L, menu toggle or CLI `toggle` | Request macOS lock and keep covering the displays until confirmation | Return to the desktop |
+| Lower-right button on any display | **Lock Mac (Esc)** | **Exit preview (Esc)** |
+| Countdown completes | No countdown | Return to the desktop |
+| ⌃⌘Q | Native macOS lock | Native macOS lock |
+| `off` or `stop` | Remove coverage without requesting a lock | End preview |
 
-The curtain windows handle ⌘Q, ⌘W, ⌘H and ⌘M locally to prevent accidental closure. Other apps retain their own shortcuts when focused. The app declines implicit quit while covered and allows explicit Quit, CLI stop and shutdown. A stalled app or system shortcut conflict can affect these exits. They are not an OS security guarantee.
+The app first releases its idle display assertion, then calls the private `SACLockScreenImmediate` entry point. A successful call alone never removes coverage. The app waits for a lock notification, a locked session reading or session deactivation. Unlock through macOS as usual. The app never intercepts ⌃⌘Q.
+
+If the private symbol is unavailable, the app requests display sleep with `pmset displaysleepnow`. [The password delay depends on your Mac settings](https://support.apple.com/guide/mac-help/mchlp2270/mac). Sleep alone cannot confirm a pending lock. If the request fails or macOS has not confirmed it after two seconds, the curtain stays up with a **Press ⌃⌘Q to lock Mac** prompt. The timeout only shows a hint.
+
+While `lock_pending` is true, `desktop_available` is false. Stop desktop work even if `state` is still `curtain_active`. A local exit cancels supervised tasks. Their cleanup cannot uncover a pending lock. Use `off` or `stop` only when it is safe to reveal the desktop.
+
+Blank clicks, drags and scrolling leave coverage in place. The focused curtain consumes ⌘Q, ⌘W, ⌘H and ⌘M locally. Other apps retain their own shortcuts when focused. The full curtain omits Quit and Diagnostics from the menu to avoid revealing the desktop. Crashes, forced termination and other processes under the same account can still expose it.
 
 ## Pair with agent-desktop
 
@@ -87,7 +95,7 @@ agent-curtain off
 
 For a multi-step job wrap a foreground script in a single `exec --curtain`. The command starts after the app reports visible windows. The CLI checks the session and curtain approximately every 200 ms. If coverage is dismissed or the session becomes unavailable, it requests termination of the direct child. Detached descendants may continue. It never reopens a dismissed curtain on its own.
 
-Concurrent wrappers share coverage. The last wrapper removes the curtain it created, preserving an existing manual curtain. `--keep-curtain` implies `--curtain` and retains coverage after the command returns, including a nonzero exit. A killed CLI may leave a curtain up. Use any exit above.
+Concurrent wrappers share coverage. On normal completion the last wrapper removes its temporary curtain without locking, preserving an existing manual curtain. `--keep-curtain` implies `--curtain` and retains coverage after the command returns, including a nonzero exit. A killed CLI may leave a curtain up. Use any exit above.
 
 The same CLI works from Antigravity, Claude Code, Codex or Gemini CLI. Install the [optional skill](skills/agent-curtain/SKILL.md) with `npx skills add Devilsparta/AgentCurtain --skill agent-curtain`. Each tool needs its own permissions.
 
@@ -119,7 +127,7 @@ Place `--json` before the child separator. Every command supports an envelope co
 | --- | --- |
 | `start` / `stop` | Launch the menu bar app or close its windows and quit |
 | `theme [NAME]` | Inspect or save the theme |
-| `on [--theme NAME] [--no-keep-awake]` / `off` / `toggle` | Show, dismiss or switch coverage. `lock` is a visual alias for `on` |
+| `on [--theme NAME] [--no-keep-awake]` / `off` / `toggle` | Show, explicitly remove or toggle coverage. Toggling a full curtain requests macOS lock. `lock` is a visual alias for `on` |
 | `preview [--duration 4] [--theme NAME]` | Start a 1–60 second demo. An existing privacy curtain is preserved |
 | `status` / `doctor` | Read-only state or checks and next steps. No permission prompts |
 | `hotkey status` / `enable` / `restore` | Inspect, enable or release the app's own shortcuts |
@@ -128,7 +136,7 @@ Place `--json` before the child separator. Every command supports an envelope co
 With `exec --json`, child stdout is routed to stderr so stdout contains just the envelope. Check the child exit code even when `ok` is true.
 
 ```json
-{"version":"0.3.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.3.1","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## Configuration and limits
@@ -148,9 +156,9 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.3.0
+./scripts/package-release.sh 0.3.1
 ```
 
-Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration, power assertions and child commands. Socket tests use a private temporary directory. Smoke checks run only help, status and doctor. These checks do not exercise live windows, hotkeys or locking.
+Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration, power assertions, lock requests and child commands. Socket tests use a private temporary directory. Smoke checks run only help, status and doctor. These checks do not exercise live windows, hotkeys or locking.
 
 Set `APPLE_SIGNING_IDENTITY` for both scripts to use a Developer ID identity. Notarization is separate. The macOS 15 workflows test pushes and pull requests, then publish tagged releases with three packages and SHA-256 checksums.

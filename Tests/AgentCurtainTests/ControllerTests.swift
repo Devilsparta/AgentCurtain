@@ -26,8 +26,8 @@ struct ControllerTests {
   @Test func previewCanAlwaysBeDismissed() {
     let f = Fixture()
     _ = f.controller.handle(Request(.preview, duration: 60))
-    f.controller.dismiss()
-    f.controller.dismiss()
+    _ = f.controller.handle(Request(.hide))
+    _ = f.controller.handle(Request(.hide))
     #expect(f.controller.mode == .hidden)
     #expect(!f.desktop.visible)
   }
@@ -39,7 +39,7 @@ struct ControllerTests {
     f.controller.tick()
     #expect(f.desktop.visible)
     #expect(f.desktop.text == "Planning")
-    f.controller.dismiss()
+    _ = f.controller.handle(Request(.hide))
     #expect(f.desktop.text == nil)
   }
   @Test func privacyCancelsCountdown() {
@@ -48,7 +48,7 @@ struct ControllerTests {
     _ = f.controller.handle(Request(.show))
     f.now = 99
     f.controller.tick()
-    #expect(f.controller.mode == .privacy)
+    #expect(f.controller.mode == .active)
     #expect(f.desktop.remaining == nil)
   }
   @Test func screenChanges() throws {
@@ -110,8 +110,8 @@ struct ControllerTests {
         try DaemonServer(path: socket, handler: f.controller.handle)
       }
       #expect(try client.call(Request(.status)).mode == .hidden)
-      #expect(try client.call(Request(.lock, reason: "Testing")).mode == .privacy)
-      #expect(try client.call(Request(.status)).mode == .privacy)
+      #expect(try client.call(Request(.lock, reason: "Testing")).mode == .active)
+      #expect(try client.call(Request(.status)).mode == .active)
       #expect(try client.call(Request(.hide)).mode == .hidden)
       #expect(throws: CurtainError.self) { try client.call(Request(.preview, duration: 300)) }
       #expect(try client.call(Request(.preview)).mode == .preview)

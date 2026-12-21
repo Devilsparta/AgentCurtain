@@ -64,7 +64,7 @@ public func execute(
     try requireDesktop(detector)
     let reply = try control(Request(.status, id: id))
     if let error = reply.error { throw error }
-    guard reply.mode == .privacy else { throw unavailable }
+    guard reply.mode == .active else { throw unavailable }
   }
   let code: Int32
   do {

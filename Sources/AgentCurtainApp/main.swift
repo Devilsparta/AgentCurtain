@@ -6,7 +6,8 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let registry = CarbonShortcuts()
   private lazy var shortcuts = HotkeyManager(store: FileConfig(), registry: registry)
   private lazy var curtain = CurtainController(
-    display: displays, session: LiveSessionDetector(), hotkeys: shortcuts, power: DisplayPower())
+    display: displays, session: LiveSessionDetector(), hotkeys: shortcuts, power: DisplayPower(),
+    screenLocker: SystemScreenLocker())
   private lazy var item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   private var server: DaemonServer?
   private var timer: Timer?
@@ -35,7 +36,10 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       NSApp.terminate(nil)
       return
     }
-    displays.dismiss = { [weak self] in self?.perform(.hide) }
+    displays.requestExit = { [weak self] in
+      self?.curtain.requestOSLockAndDismiss()
+      self?.update()
+    }
     registry.toggle = { [weak self] in self?.toggle() }
     DistributedNotificationCenter.default().addObserver(
       self, selector: #selector(locked(_:)),
@@ -90,13 +94,19 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       menu.addItem(entry)
       return entry
     }
-    let title =
-      curtain.mode == .hidden ? tr("Show curtain", "显示隐私遮罩") : tr("Dismiss curtain", "收起遮罩")
+    let title: String
+    switch curtain.mode {
+    case .hidden: title = tr("Show curtain", "显示隐私遮罩")
+    case .active: title = tr("Lock Mac", "锁屏并退出幕布")
+    case .preview: title = tr("Exit preview", "退出预览")
+    }
     let label =
       shortcuts.status.registered
       ? "     " + shortcuts.status.configured.joined(separator: "  ") : ""
     _ = add(title + label, #selector(toggle))
-    _ = add(tr("Preview for 4 seconds", "预览 4 秒"), #selector(preview))
+    if curtain.mode != .active {
+      _ = add(tr("Preview for 4 seconds", "预览 4 秒"), #selector(preview))
+    }
     menu.addItem(.separator())
     let themes = NSMenu()
     let sub = NSMenuItem(title: tr("Curtain theme", "幕布主题"), action: nil, keyEquivalent: "")
@@ -115,6 +125,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.addItem(.separator())
     let shortcut = add(tr("Enable app shortcuts", "启用应用快捷键"), #selector(changeShortcut))
     shortcut.state = shortcuts.status.registered ? .on : .off
+    guard curtain.mode != .active else { return }
     _ = add(tr("Diagnostics…", "状态诊断…"), #selector(diagnose))
     menu.addItem(.separator())
     _ = add(tr("Quit AgentCurtain", "退出 AgentCurtain"), #selector(quit))
@@ -156,6 +167,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     perform(shortcuts.status.registered ? .restoreHotkey : .enableHotkey)
   }
   @objc private func quit() {
+    guard curtain.mode != .active else { return }
     perform(.stop)
     NSApp.terminate(nil)
   }
@@ -172,7 +184,8 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       ].joined(separator: "\n"))
   }
   private func alert(_ text: String) {
-    curtain.dismiss()
+    guard curtain.mode != .active else { return }
+    if curtain.mode == .preview { curtain.requestOSLockAndDismiss() }
     update()
     let panel = NSAlert()
     panel.messageText = "AgentCurtain"
@@ -187,8 +200,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     NotificationCenter.default.removeObserver(self)
     DistributedNotificationCenter.default().removeObserver(self)
     NSWorkspace.shared.notificationCenter.removeObserver(self)
-    curtain.dismiss()
-    shortcuts.unregister()
+    _ = curtain.handle(Request(.stop))
     server = nil
     timer?.invalidate()
   }

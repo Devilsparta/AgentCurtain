@@ -11,13 +11,13 @@ private final class Surface: NSView {
   private let layout: CoverLayout
   private(set) var revealed = false
   private let counter = NSTextField(labelWithString: "")
-  var dismiss: (() -> Void)?
+  var requestExit: (() -> Void)?
 
-  init(layout: CoverLayout, preview: Bool) {
+  init(layout: CoverLayout, mode: CurtainMode) {
     self.layout = layout
     super.init(frame: CGRect(origin: .zero, size: layout.frame.size))
     let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") == true
-    exit.title = chinese ? "退出黑幕 (Esc)" : "Exit curtain (Esc)"
+    exit.title = mode.exitLabel(chinese: chinese)
     exit.setAccessibilityLabel(exit.title)
     exit.setAccessibilityHelp(Presentation.exitHelp)
     exit.target = self
@@ -44,7 +44,7 @@ private final class Surface: NSView {
         rect: layout.corner,
         options: [.mouseEnteredAndExited, .activeAlways, .enabledDuringMouseDrag], owner: self,
         userInfo: nil))
-    if preview {
+    if mode == .preview {
       counter.textColor = .white
       counter.font = .monospacedDigitSystemFont(ofSize: 48, weight: .medium)
       counter.alignment = .center
@@ -60,7 +60,7 @@ private final class Surface: NSView {
     }
   }
   required init?(coder: NSCoder) { nil }
-  @objc private func leave() { dismiss?() }
+  @objc private func leave() { requestExit?() }
   override func mouseEntered(with event: NSEvent) { reveal(true) }
   override func mouseExited(with event: NSEvent) { reveal(false) }
   func reveal(_ active: Bool) {
@@ -71,6 +71,19 @@ private final class Surface: NSView {
       capsule.animator().alphaValue = active ? 0.86 : 0
     }
   }
+  func showLockHint() {
+    let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+    counter.stringValue = chinese ? "请按 ⌃⌘Q 锁定 Mac" : "Press ⌃⌘Q to lock Mac"
+    counter.textColor = .white
+    counter.alignment = .right
+    counter.font = .systemFont(ofSize: 15, weight: .semibold)
+    counter.backgroundColor = NSColor.black.withAlphaComponent(0.8)
+    counter.drawsBackground = true
+    counter.sizeToFit()
+    counter.setFrameOrigin(
+      NSPoint(x: layout.button.maxX - counter.frame.width, y: layout.button.maxY + 10))
+    if counter.superview == nil { addSubview(counter) }
+  }
   func countdown(_ seconds: Int) { counter.stringValue = "\(seconds)s" }
   func hit(_ point: CGPoint) -> PointerResponse {
     layout.pointer(at: point, revealed: revealed && capsule.alphaValue > 0.1)
@@ -80,9 +93,9 @@ private final class Surface: NSView {
 private final class CoverWindow: NSWindow {
   weak var surface: Surface?
   weak var artwork: Artwork?
-  var dismiss: (() -> Void)?
+  var requestExit: (() -> Void)?
   override var canBecomeKey: Bool { true }
-  override func cancelOperation(_ sender: Any?) { dismiss?() }
+  override func cancelOperation(_ sender: Any?) { requestExit?() }
 
   private func response(_ event: NSEvent) -> KeyResponse {
     let modifiers = event.modifierFlags.intersection([
@@ -96,7 +109,7 @@ private final class CoverWindow: NSWindow {
     switch response(event) {
     case .consume: return true
     case .dismiss:
-      dismiss?()
+      requestExit?()
       return true
     case .forward: return super.performKeyEquivalent(with: event)
     }
@@ -104,7 +117,7 @@ private final class CoverWindow: NSWindow {
   override func keyDown(with event: NSEvent) {
     switch response(event) {
     case .consume: break
-    case .dismiss: dismiss?()
+    case .dismiss: requestExit?()
     case .forward: super.keyDown(with: event)
     }
   }
@@ -131,7 +144,7 @@ private final class CoverWindow: NSWindow {
 final class Displays: CurtainDisplaying {
   private var windows = [CoverWindow]()
   private var previousApp: NSRunningApplication?
-  var dismiss: (() -> Void)?
+  var requestExit: (() -> Void)?
 
   func show(mode: CurtainMode, theme: Theme, reason: String?, remaining: Int?) throws {
     let layouts = try CoverLayout.screens(NSScreen.screens.map(\.frame))
@@ -139,7 +152,7 @@ final class Displays: CurtainDisplaying {
     let old = windows
     let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-    windows = layouts.enumerated().map { index, layout in
+    let replacements = layouts.enumerated().map { index, layout in
       let plan = Presentation(
         theme: theme, primary: index == 0, reduceMotion: reduce, lowPower: lowPower)
       let window = CoverWindow(
@@ -159,9 +172,9 @@ final class Displays: CurtainDisplaying {
       window.collectionBehavior = [
         .canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle,
       ]
-      window.dismiss = dismiss
-      let surface = Surface(layout: layout, preview: mode == .preview)
-      surface.dismiss = dismiss
+      window.requestExit = requestExit
+      let surface = Surface(layout: layout, mode: mode)
+      surface.requestExit = requestExit
       let container = NSView(frame: surface.frame)
       container.wantsLayer = true
       surface.wantsLayer = true
@@ -176,6 +189,14 @@ final class Displays: CurtainDisplaying {
       window.orderFrontRegardless()
       return window
     }
+    guard replacements.allSatisfy({ $0.isVisible }) else {
+      replacements.forEach {
+        $0.artwork?.stop()
+        $0.close()
+      }
+      throw CurtainError("display_error", "Could not cover every display.")
+    }
+    windows = replacements
     if let remaining { countdown(remaining) }
     NSApp.activate()
     windows.first?.makeKeyAndOrderFront(nil)
@@ -183,22 +204,23 @@ final class Displays: CurtainDisplaying {
       $0.artwork?.stop()
       $0.close()
     }
-    guard windows.allSatisfy({ $0.isVisible }) else {
-      throw CurtainError("display_error", "Could not cover every display.")
-    }
+  }
+
+  func showLockHint() {
+    windows.forEach { $0.surface?.showLockHint() }
   }
 
   func countdown(_ seconds: Int) {
     windows.forEach { $0.surface?.countdown(seconds) }
   }
 
-  func hide() {
+  func hide(restoreFocus: Bool) {
     windows.forEach {
       $0.artwork?.stop()
       $0.close()
     }
     windows.removeAll()
-    if NSApp.isActive && LiveSessionDetector().current() == .unlocked {
+    if restoreFocus && NSApp.isActive && LiveSessionDetector().current() == .unlocked {
       previousApp?.activate(options: [])
     }
     previousApp = nil

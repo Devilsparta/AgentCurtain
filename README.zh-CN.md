@@ -1,10 +1,10 @@
 # AgentCurtain
 
-[English](README.md) · [下载 v0.3.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.0) · macOS 14 及以上版本 · Apple Silicon · MIT
+[English](README.md) · [下载 v0.3.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.3.1) · macOS 14 及以上版本 · Apple Silicon · MIT
 
 面向 macOS 桌面 Agent 的多屏隐私幕布。按 **⌃⌘L** 遮住所有显示器，让 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 通过辅助功能树操作应用。落在幕布空白处的普通点击由窗口接收，不会关闭幕布。
 
-> **Mac 仍处于解锁状态，任何人都能收起幕布。** 离开工位时请按 **⌃⌘Q** 锁定 macOS。AgentCurtain 不索取凭据、不修改系统认证设置，也不安装全局输入过滤器。
+> **幕布背后的 Mac 仍处于解锁状态。** 本机退出正式幕布时会请求系统锁屏。预览结束和显式 CLI 撤幕可能直接显示桌面。 离开工位时请按 **⌃⌘Q** 锁定 macOS。AgentCurtain 不索取凭据、不修改系统认证设置，也不安装全局输入过滤器。
 
 ## 安装和试用
 
@@ -19,7 +19,7 @@ agent-curtain doctor --json
 agent-curtain preview --duration 4
 ```
 
-## v0.3.0 幕布主题
+## v0.3.1 幕布主题
 
 从菜单栏的**幕布主题**子菜单选择，或直接使用 CLI。
 
@@ -66,15 +66,23 @@ agent-curtain off
 
 幕布窗口标题和辅助功能帮助会向桌面工具说明这是用户主动开启的防窥层。其他软件可能忽略这些提示。Agent 应直接操作目标应用，将右下角退出按钮留给本地用户。
 
-### 如何退出幕布
+### v0.3.1 正式幕布退出时锁屏
 
-- 幕布窗口有焦点时按 **Esc**。
-- 再按 **⌃⌘L**。快捷键成功注册后不依赖幕布窗口焦点。
-- 将指针移到**任意显示器右下角**，等“退出黑幕 (Esc)”按钮浮现后点击。空白处的点击、拖拽和滚动不会退出。
-- 按 **⌃⌘Q** 进入真正的系统锁屏。收到锁屏、会话切换或睡眠通知后，应用会关闭幕布窗口。按平常方式通过 macOS 解锁即可。
-- 在终端使用 `agent-curtain off` 或 `agent-curtain stop`。
+| 操作 | 正式幕布（`mode: privacy`） | 预览（`mode: preview`） |
+| --- | --- | --- |
+| 有焦点时按 Esc、已注册的 ⌃⌘L、菜单开关或 CLI `toggle` | 请求 macOS 锁屏，等待确认期间继续遮挡 | 直接回到桌面 |
+| 任意显示器右下角按钮 | **锁屏并退出 (Esc)** | **退出预览 (Esc)** |
+| 倒计时结束 | 无倒计时 | 直接回到桌面 |
+| ⌃⌘Q | 原生系统锁屏 | 原生系统锁屏 |
+| `off` 或 `stop` | 直接撤幕，不请求锁屏 | 结束预览 |
 
-幕布窗口在本应用内处理 ⌘Q、⌘W、⌘H 和 ⌘M，避免误关。其他应用有焦点时依然处理自己的快捷键。幕布显示时应用拒绝隐式退出，允许显式菜单退出、CLI 停止和系统关机。应用卡顿或系统快捷键冲突可能影响退出操作，这些机制不提供系统级安全保证。
+应用先释放防息屏断言，再调用私有入口 `SACLockScreenImmediate`。即使调用成功，也要等到锁屏通知、检测到会话已锁定或会话切走才撤幕。返回时通过 macOS 原生 Touch ID 或密码解锁。应用始终保留系统 ⌃⌘Q 快捷键。
+
+若找不到私有入口，应用会通过 `pmset displaysleepnow` 请求显示器休眠。[唤醒时何时需要密码取决于 Mac 的设置](https://support.apple.com/zh-cn/guide/mac-help/mchlp2270/mac)。等待锁屏期间，单凭休眠不能确认锁屏。若请求失败或 2 秒后仍未确认，幕布会继续显示，右下角提示**请按 ⌃⌘Q 锁定 Mac**。超时只触发提示，不会撤幕。
+
+当 `lock_pending` 为真时，`desktop_available` 为假。即使 `state` 仍是 `curtain_active`，Agent 也应停止桌面操作。本机退出会中断受监督任务，任务清理不会提前撤掉正在等待锁屏的幕布。仅在确认可以露出桌面时使用 `off` 或 `stop`。
+
+空白处点击、拖动和滚动不会退出。幕布窗口有焦点时会在本应用内处理 ⌘Q、⌘W、⌘H 和 ⌘M。其他应用有焦点时依然处理自己的快捷键。正式幕布期间菜单隐藏“退出”和“状态诊断”，避免意外撤幕。应用崩溃、进程被强制结束或同账户其他进程操作仍可能露出桌面。
 
 ## 搭配 agent-desktop
 
@@ -87,7 +95,7 @@ agent-curtain off
 
 连续多步可用一次 `exec --curtain` 包裹前台脚本。应用报告窗口可见后才会启动命令，CLI 约每 200 毫秒检查一次会话和幕布。幕布被收起或会话变得不可用时，CLI 请求终止直接子进程。自行脱离的后代进程可能继续运行。用户收起幕布后不会自动重新遮挡。
 
-并发任务可以共享幕布。最后一个任务会收起为任务创建的幕布，并保留用户原本手动开启的幕布。`--keep-curtain` 隐含 `--curtain`，命令返回后保留幕布，包括命令以非零退出码结束的情况。若 CLI 被强行终止，幕布可能保留，可通过上述任一出口收起。
+并发任务可以共享幕布。正常完成时，最后一个任务会直接收起为任务创建的临时幕布，不请求锁屏，并保留用户原本手动开启的幕布。`--keep-curtain` 隐含 `--curtain`，命令返回后保留幕布，包括命令以非零退出码结束的情况。若 CLI 被强行终止，幕布可能保留，可通过上述任一出口收起。
 
 Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同命令。运行 `npx skills add Devilsparta/AgentCurtain --skill agent-curtain` 安装[配套 Skill](skills/agent-curtain/SKILL.md)。每个工具仍需自行取得所需权限。
 
@@ -119,7 +127,7 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 | --- | --- |
 | `start` / `stop` | 启动菜单栏应用，或关闭幕布并退出 |
 | `theme [NAME]` | 查看或保存主题 |
-| `on [--theme NAME] [--no-keep-awake]` / `off` / `toggle` | 显示、收起或切换幕布。`lock` 只是 `on` 的别名 |
+| `on [--theme NAME] [--no-keep-awake]` / `off` / `toggle` | 显示、显式撤幕或切换。切换退出正式幕布时请求系统锁屏。`lock` 只是 `on` 的别名 |
 | `preview [--duration 4] [--theme NAME]` | 启动 1 至 60 秒的预览，不替换已有的持续幕布 |
 | `status` / `doctor` | 只读状态或诊断建议，不请求权限 |
 | `hotkey status` / `enable` / `restore` | 查看、启用或释放应用自身快捷键 |
@@ -128,7 +136,7 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 使用 `exec --json` 时，子进程标准输出会转到标准错误，标准输出只保留一份 JSON。即使 `ok` 为真也应检查子进程退出码。
 
 ```json
-{"version":"0.3.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.3.1","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## 配置与限制
@@ -148,9 +156,9 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.3.0
+./scripts/package-release.sh 0.3.1
 ```
 
-单元测试用协议替身模拟窗口、会话、权限、快捷键、配置、电源断言和子进程。套接字测试使用私有临时目录。冒烟测试仅查询帮助、状态和诊断，不启动真实幕布、注册快捷键或锁屏。
+单元测试用协议替身模拟窗口、会话、权限、快捷键、配置、电源断言、锁屏请求和子进程。套接字测试使用私有临时目录。冒烟测试仅查询帮助、状态和诊断，不启动真实幕布、注册快捷键或锁屏。
 
 为构建和打包脚本设置 `APPLE_SIGNING_IDENTITY` 可使用 Developer ID 证书签名。公证需另行完成。macOS 15 工作流检查推送与拉取请求，根据版本标签发布三种格式的安装包和 SHA-256 校验清单。

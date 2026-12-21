@@ -34,8 +34,9 @@ public struct StatusReport: Encodable {
   public let hotkey_hijacked = false
   public let accessibility_trusted: Bool
   public let hotkey: HotkeyStatus
+  public let lock_pending: Bool
   public let security =
-    "Visual cover only. Anyone can dismiss it. Use Control-Command-Q to lock macOS."
+    "User-space visual curtain. Local exit from a full curtain requests macOS lock and waits for confirmation. Preview, off and stop can reveal the desktop. Control-Command-Q locks macOS directly."
   public let connection_error: String?
   public init(
     session: SessionDetecting, permissions: PermissionChecking, store: ConfigStore,
@@ -45,16 +46,21 @@ public struct StatusReport: Encodable {
     os_screen_locked = self.session == .screenLocked
     accessibility_trusted = permissions.trusted()
     daemon_running = reply != nil
-    desktop_available = self.session == .unlocked
-    mode = desktop_available ? (reply?.mode ?? .hidden) : .hidden
+    lock_pending = reply?.lockExit != nil && !os_screen_locked
+    desktop_available = self.session == .unlocked && !lock_pending
+    mode = self.session == .unlocked ? (reply?.mode ?? .hidden) : .hidden
     curtain_visible = mode != .hidden
     switch self.session {
     case .unlocked: state = curtain_visible ? .curtainActive : .unlocked
     case .screenLocked: state = .osScreenLocked
     case .offConsole: state = nil
     }
-    guidance =
-      desktop_available ? nil : "Stop desktop actions until the user returns and unlocks macOS."
+    if lock_pending {
+      guidance = "Stop desktop actions. Press Control-Command-Q if macOS has not locked."
+    } else {
+      guidance =
+        desktop_available ? nil : "Stop desktop actions until the user returns and unlocks macOS."
+    }
     connection_error = connectionError
     let settings = try? store.load()
     active_theme = reply?.activeTheme
@@ -85,8 +91,13 @@ public struct Doctor: Encodable {
     let tests = [
       ("session", report.session == .unlocked, "Sign in and unlock the local desktop."),
       (
+        "lock_exit", !report.lock_pending,
+        "Stop desktop actions. Press Control-Command-Q to lock macOS."
+      ),
+      (
         "display_power",
-        !report.curtain_visible || !report.keep_awake_while_active || report.keep_awake_active,
+        report.lock_pending || !report.curtain_visible || !report.keep_awake_while_active
+          || report.keep_awake_active,
         "The display sleep assertion is unavailable. Check power settings."
       ),
       ("app", installed, "Keep AgentCurtain.app next to bin/ or copy it to Applications."),

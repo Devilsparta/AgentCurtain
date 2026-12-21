@@ -33,13 +33,10 @@ struct SafetyTests {
     let f = Fixture()
     f.manager.start()
     #expect(f.manager.status.configured == ["⌃⌘L"])
-    #expect(f.controller.handle(Request(.toggle)).mode == .privacy)
-    if CurtainInteraction.key(escape: true, commandOnly: false, character: nil) == .dismiss {
-      f.controller.dismiss()
-    }
-    #expect(!f.desktop.visible)
-    #expect(f.controller.handle(Request(.toggle)).mode == .privacy)
-    #expect(f.controller.handle(Request(.toggle)).mode == .hidden)
+    #expect(f.controller.handle(Request(.toggle)).mode == .active)
+    #expect(CurtainInteraction.key(escape: true, commandOnly: false, character: nil) == .dismiss)
+    #expect(f.controller.handle(Request(.toggle)).lockExit == .requested)
+    #expect(f.desktop.visible)
     #expect(CurtainInteraction.key(escape: false, commandOnly: false, character: "q") == .forward)
   }
 
@@ -132,7 +129,7 @@ struct ExecutionTests {
     _ = f.controller.handle(Request(.begin, id: b))
     _ = f.controller.handle(Request(.finish, id: b))
     #expect(f.desktop.visible)
-    f.controller.dismiss()
+    _ = f.controller.handle(Request(.hide))
     _ = f.controller.handle(Request(.show))
     _ = f.controller.handle(Request(.finish, id: a))
     #expect(f.desktop.visible)
@@ -141,7 +138,7 @@ struct ExecutionTests {
   @Test func dismissalStopsSupervisionWithoutReopening() throws {
     let f = Fixture()
     let runner = MockCommand()
-    runner.during = { f.controller.dismiss() }
+    runner.during = { _ = f.controller.handle(Request(.hide)) }
     let args = try Arguments(["exec", "--curtain", "--keep-curtain", "--", "tool"])
     #expect {
       try execute(args, detector: f.desktop, runner: runner, control: f.controller.handle)

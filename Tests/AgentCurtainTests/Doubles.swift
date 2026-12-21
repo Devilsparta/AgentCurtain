@@ -6,6 +6,9 @@ final class MockDesktop: CurtainDisplaying, SessionDetecting, PermissionChecking
   var state = Session.unlocked
   var broken = false
   var visible = false
+  var hideCount = 0
+  var lockHints = 0
+  func showLockHint() { lockHints += 1 }
   var covers = 0
   var remaining: Int?
   var text: String?
@@ -20,7 +23,10 @@ final class MockDesktop: CurtainDisplaying, SessionDetecting, PermissionChecking
     text = reason
     self.remaining = remaining
   }
-  func hide() {
+  var restoredFocus = false
+  func hide(restoreFocus: Bool) {
+    restoredFocus = restoreFocus
+    hideCount += 1
     visible = false
     text = nil
   }
@@ -61,7 +67,18 @@ final class MockPower: DisplaySleepPreventing {
     active = false
   }
 }
+final class MockScreenLocker: ScreenLockControlling {
+  var calls = 0
+  var succeeds = true
+  var onRequest: (() -> Void)?
+  func lockScreen() -> Bool {
+    calls += 1
+    onRequest?()
+    return succeeds
+  }
+}
 final class Fixture {
+  let locker = MockScreenLocker()
   let power = MockPower()
   let desktop = MockDesktop()
   let store = MockConfig()
@@ -69,7 +86,7 @@ final class Fixture {
   var now = 0.0
   lazy var manager = HotkeyManager(store: store, registry: keys)
   lazy var controller = CurtainController(
-    display: desktop, session: desktop, hotkeys: manager, power: power,
+    display: desktop, session: desktop, hotkeys: manager, power: power, screenLocker: locker,
     now: { [unowned self] in self.now })
 }
 final class MockCommand: CommandRunning {
