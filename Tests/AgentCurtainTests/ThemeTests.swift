@@ -65,6 +65,7 @@ struct ThemeTests {
     #expect(second != first)
     #expect(f.controller.handle(Request(.toggle)).activeTheme == second)
     f.controller.sessionChanged(.screenLocked)
+    f.controller.sessionChanged(.screenUnlocked)
     let third = try #require(f.controller.handle(Request(.toggle)).activeTheme)
     #expect(third != second)
     #expect(f.store.config.theme == .random)
@@ -249,6 +250,8 @@ struct PowerTests {
     _ = f.controller.handle(Request(.toggle))
     #expect(f.power.active)
     f.controller.sessionChanged(event)
+    #expect(f.desktop.visible == (event != .powerOff))
+    f.controller.sessionChanged(.active)
     #expect(!f.power.active && f.power.releases == 1)
     #expect(!f.desktop.visible)
   }

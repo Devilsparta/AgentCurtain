@@ -7,6 +7,8 @@ final class MockDesktop: CurtainDisplaying, SessionDetecting, PermissionChecking
   var broken = false
   var visible = false
   var hideCount = 0
+  var freezeCount = 0
+  func freezeForLock() { freezeCount += 1 }
   var lockHints = 0
   func showLockHint() { lockHints += 1 }
   var speed: MotionSpeed?

@@ -27,6 +27,7 @@ public enum LockExit: String, Codable {
 public protocol CurtainDisplaying: AnyObject {
   func configure(speed: MotionSpeed, rate: FrameRate)
   func show(mode: CurtainMode, theme: Theme, reason: String?, remaining: Int?) throws
+  func freezeForLock()
   func showLockHint()
   func countdown(_ seconds: Int)
   func hide(restoreFocus: Bool)
@@ -114,6 +115,20 @@ public final class CurtainController {
   private let screenLocker: ScreenLockControlling
   public private(set) var lockExit: LockExit?
   private var hintDeadline: TimeInterval?
+
+  // A lock notification can precede both the session flag and the lock-screen animation.
+  // Only an observed locked -> unlocked transition is a polling fallback for an unlock event.
+  private struct LockHold {
+    var freezeDeadline: TimeInterval?
+    var sawLockedSession: Bool
+  }
+  private var hold: LockHold?
+  public var nextTickDelay: TimeInterval? {
+    guard mode != .hidden else { return nil }
+    guard let hold else { return 0.25 }
+    guard let deadline = hold.freezeDeadline else { return power.hasAssertions ? 0.25 : nil }
+    return min(0.25, max(0, deadline - now()))
+  }
   private let power: DisplaySleepPreventing
   public private(set) var preference: CurtainConfig
   public private(set) var lastResolvedTheme: Theme?
@@ -134,9 +149,9 @@ public final class CurtainController {
   // animation, reconnecting a display or plugging in never extends that budget.
   private func syncPower(forceReading: Bool = false) {
     let reason: AwakeReason
-    if mode == .hidden || lockExit != nil || !keepAwake {
+    if mode == .hidden || hold != nil || lockExit != nil || !keepAwake {
       powerDeadline = nil
-      reason = mode == .hidden ? .inactive : (lockExit != nil ? .locking : .disabled)
+      reason = mode == .hidden ? .inactive : (hold != nil || lockExit != nil ? .locking : .disabled)
     } else {
       let time = now()
       if preference.power_mode == .timed && powerDeadline == nil {
@@ -166,11 +181,39 @@ public final class CurtainController {
       visible: mode != .hidden, explicit: stopping, powerOff: poweringOff)
   }
   public func sessionChanged(_ event: SessionEvent) {
-    // Sleep alone does not confirm that macOS requires authentication.
-    if event == .sleep && lockExit != nil { return }
-    if event == .powerOff { poweringOff = true }
-    dismiss(restoreFocus: false)
+    switch event {
+    case .powerOff:
+      poweringOff = true
+      dismiss(restoreFocus: false)
+    case .screenUnlocked, .active:
+      if hold != nil { dismiss(restoreFocus: false) }
+    case .screenLocked, .inactive, .sleep:
+      guard mode == .active else {
+        if mode == .preview { dismiss(restoreFocus: false) }
+        return
+      }
+      enterHold(session.current())
+      if event == .sleep { freeze() }
+    }
   }
+
+  private func enterHold(_ sample: Session) {
+    if hold == nil {
+      hold = LockHold(freezeDeadline: now() + 2, sawLockedSession: false)
+      commands.removeAll()
+      hintDeadline = nil
+      lockExit = nil
+      syncPower()
+    }
+    if sample == .screenLocked { hold?.sawLockedSession = true }
+  }
+
+  private func freeze() {
+    guard hold?.freezeDeadline != nil else { return }
+    hold?.freezeDeadline = nil
+    display.freezeForLock()
+  }
+
   private var deadline: TimeInterval?
   private var reason: String?
   private var seconds: Int? { deadline.map { max(0, Int(ceil($0 - now()))) } }
@@ -196,6 +239,11 @@ public final class CurtainController {
       dismiss()
       return
     }
+    if hold != nil {
+      // A local gesture can recover from a missed unlock notification after polling stops.
+      tick()
+      return
+    }
     guard lockExit == nil else { return }
 
     // Invalidate scoped commands before calling out. Their late .finish must not
@@ -204,9 +252,7 @@ public final class CurtainController {
     lockExit = .requested
     hintDeadline = now() + 2
     syncPower()
-    if session.current() == .screenLocked {
-      sessionChanged(.screenLocked)
-    } else if !screenLocker.lockScreen(), lockExit == .requested {
+    if !screenLocker.lockScreen(), lockExit == .requested {
       requireManualLock()
     }
   }
@@ -220,6 +266,7 @@ public final class CurtainController {
   private func dismiss(restoreFocus: Bool = true) {
     let visible = mode != .hidden
     mode = .hidden
+    hold = nil
     lockExit = nil
     hintDeadline = nil
     commands.removeAll()
@@ -233,6 +280,17 @@ public final class CurtainController {
   }
   public func tick() {
     guard mode != .hidden else { return }
+    if let hold {
+      let sample = session.current()
+      if sample == .unlocked && hold.sawLockedSession {
+        dismiss(restoreFocus: false)
+        return
+      }
+      if sample == .screenLocked { self.hold?.sawLockedSession = true }
+      if let deadline = hold.freezeDeadline, now() >= deadline { freeze() }
+      if power.hasAssertions { syncPower() }
+      return
+    }
     guard canUpdateDisplay() else { return }
     syncPower()
     if let hintDeadline, now() >= hintDeadline { requireManualLock() }
@@ -241,19 +299,18 @@ public final class CurtainController {
     }
   }
   private func canUpdateDisplay() -> Bool {
-    switch session.current() {
-    case .unlocked: return true
-    case .offConsole where lockExit != nil:
-      // A missing WindowServer dictionary is also classified as off-console.
-      // Wait for a real lock or an explicit session resignation notification.
-      return false
-    case .screenLocked, .offConsole:
-      dismiss(restoreFocus: false)
-      return false
-    }
+    guard hold == nil else { return false }
+    let sample = session.current()
+    guard sample != .unlocked else { return true }
+    // A missing WindowServer dictionary also reads as off-console. Keep the
+    // pending lock hint armed until we get a real signal or a locked sample.
+    if sample == .offConsole && lockExit != nil { return false }
+    if mode == .active { enterHold(sample) } else { dismiss(restoreFocus: false) }
+    return false
   }
 
   public func refreshPlayback() {
+    guard hold == nil else { return }
     display.configure(speed: preference.motion_speed, rate: preference.frame_rate)
   }
 
@@ -276,11 +333,21 @@ public final class CurtainController {
       throw error
     }
   }
-  private func begin(_ request: Request) throws {
-    do { try requireDesktop(session) } catch {
-      dismiss()
-      throw error
+  private func checkDesktop() throws {
+    let sample = session.current()
+    if sample != .unlocked {
+      if mode == .active {
+        enterHold(sample)
+      } else if mode == .preview {
+        dismiss(restoreFocus: false)
+      }
     }
+    try requireDesktop(sample)
+    guard hold == nil else { throw unavailable }
+  }
+
+  private func begin(_ request: Request) throws {
+    try checkDesktop()
     guard !stopping && !poweringOff else { throw unavailable }
     if let text = request.reason { try Request.validate(reason: text) }
     let previousTheme = theme
@@ -324,10 +391,7 @@ public final class CurtainController {
     }
     reason = request.reason
     try render(resolve: true)
-    do { try requireDesktop(session) } catch {
-      dismiss()
-      throw error
-    }
+    try checkDesktop()
     guard mode != .hidden else { throw unavailable }
     syncPower()
   }
@@ -356,7 +420,10 @@ public final class CurtainController {
 
   public func handle(_ request: Request) -> Reply {
     do {
-      if lockExit != nil {
+      if hold != nil, [.show, .lock, .preview, .begin].contains(request.action) {
+        try requireDesktop(session)
+      }
+      if hold != nil || lockExit != nil {
         switch request.action {
         case .status, .hide, .stop, .finish, .toggle: break
         default:
@@ -366,6 +433,7 @@ public final class CurtainController {
       }
       switch request.action {
       case .status:
+        if hold != nil { tick() }
         if let id = request.id, !commands.contains(id) {
           throw CurtainError(
             "curtain_dismissed", "The curtain was dismissed.",
@@ -396,12 +464,13 @@ public final class CurtainController {
       case .finish:
         if let id = request.id, commands.remove(id) != nil {
           if request.keep == true { manual = true }
-          if commands.isEmpty && !manual { dismiss() }
+          if commands.isEmpty && !manual && canUpdateDisplay() { dismiss() }
         }
       }
       return Reply(
         mode: mode, shortcuts: hotkeys.status, theme: preference.theme, keepAwake: keepAwake,
-        awakeActive: power.active, activeTheme: lastResolvedTheme, lockExit: lockExit,
+        awakeActive: power.active, activeTheme: lastResolvedTheme,
+        lockExit: hold == nil ? lockExit : .requested,
         settings: preference, awakeReason: awakeReason, remainingMinutes: remainingMinutes)
     } catch {
       return Reply(mode: mode, shortcuts: hotkeys.status, error: .wrap(error))

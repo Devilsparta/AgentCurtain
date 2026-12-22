@@ -49,7 +49,7 @@ public struct StatusReport: Encodable {
   public let hotkey: HotkeyStatus
   public let lock_pending: Bool
   public let security =
-    "User-space visual curtain. Local exit from a full curtain requests macOS lock and waits for confirmation. Preview, off and stop can reveal the desktop. Control-Command-Q locks macOS directly."
+    "User-space visual curtain. Local exit from a full curtain requests macOS lock and keeps coverage until unlock or session return. Preview, off and stop can reveal the desktop. Control-Command-Q locks macOS directly."
   public let connection_error: String?
   public init(
     session: SessionDetecting, permissions: PermissionChecking, store: ConfigStore,

@@ -51,12 +51,13 @@ struct LockExitTests {
     let locked = report(f)
     #expect(locked.state == .osScreenLocked && locked.os_screen_locked)
     #expect(!locked.curtain_visible && !locked.lock_pending)
-    #expect(!f.desktop.visible && f.desktop.hideCount == 1)
+    #expect(f.desktop.visible && f.desktop.hideCount == 0)
     #expect(!f.desktop.restoredFocus)
     #expect(!f.power.active && f.power.releases == 1)
     f.desktop.state = .unlocked
     f.controller.tick()
     #expect(report(f).state == .unlocked && !f.desktop.visible)
+    #expect(f.desktop.hideCount == 1 && !f.desktop.restoredFocus)
   }
 
   @Test(arguments: Exit.allCases) func previewReturnsToDesktop(_ exit: Exit) {
@@ -100,7 +101,7 @@ struct LockExitTests {
     f.controller.tick()
     #expect(f.desktop.visible && !f.power.active && f.desktop.hideCount == 0)
     try f.controller.refreshDisplays()
-    #expect(f.desktop.lockHints == 2)
+    #expect(f.desktop.lockHints == 1 && f.desktop.freezeCount == 1)
     #expect(f.controller.handle(Request(action)).mode == .hidden)
     #expect(f.desktop.hideCount == 1 && f.locker.calls == 1)
     #expect(!report(f).lock_pending)
@@ -120,6 +121,8 @@ struct LockExitTests {
     #expect(throws: CurtainError.self) { try f.controller.refreshDisplays() }
     #expect(f.desktop.visible && f.desktop.hideCount == 0 && !f.power.active)
     f.controller.sessionChanged(.inactive)
+    #expect(f.desktop.hideCount == 0 && report(f).lock_pending)
+    f.controller.sessionChanged(.active)
     #expect(f.desktop.hideCount == 1 && !report(f).lock_pending)
   }
 
@@ -130,6 +133,8 @@ struct LockExitTests {
     f.locker.onRequest = { [unowned f] in f.controller.sessionChanged(.screenLocked) }
     Exit.escape.trigger(f)
     #expect(f.controller.lockExit == nil && f.desktop.lockHints == 0)
+    #expect(f.desktop.hideCount == 0 && f.desktop.visible)
+    f.controller.sessionChanged(.screenUnlocked)
     #expect(f.desktop.hideCount == 1)
   }
 
@@ -137,12 +142,17 @@ struct LockExitTests {
     let f = Fixture()
     _ = f.controller.handle(Request(.show))
     f.controller.sessionChanged(.screenLocked)
-    #expect(f.locker.calls == 0 && f.desktop.hideCount == 1)
+    #expect(f.locker.calls == 0 && f.desktop.hideCount == 0)
+    f.controller.sessionChanged(.screenUnlocked)
+    #expect(f.desktop.hideCount == 1)
     _ = f.controller.handle(Request(.show, keepAwake: false))
     Exit.escape.trigger(f)
     f.desktop.state = .screenLocked
     f.controller.tick()
-    #expect(f.desktop.hideCount == 2 && !f.power.active && f.locker.calls == 1)
+    #expect(f.desktop.hideCount == 1 && !f.power.active && f.locker.calls == 1)
+    f.desktop.state = .unlocked
+    f.controller.tick()
+    #expect(f.desktop.hideCount == 2)
   }
 
   @Test func socketToggleWaitsForConfirmation() throws {
@@ -159,6 +169,8 @@ struct LockExitTests {
       #expect(try client.call(Request(.status)).mode == .active)
       #expect(f.desktop.visible && f.locker.calls == 1)
       f.controller.sessionChanged(.screenLocked)
+      #expect(try client.call(Request(.status)).mode == .active)
+      f.controller.sessionChanged(.screenUnlocked)
       #expect(try client.call(Request(.status)).mode == .hidden)
     }
   }

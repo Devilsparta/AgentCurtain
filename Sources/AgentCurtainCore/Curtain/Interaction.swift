@@ -4,7 +4,8 @@ public enum KeyResponse { case dismiss, consume, forward }
 public enum PointerResponse { case absorb, exitButton }
 public enum SessionEvent: String {
   case screenLocked = "com.apple.screenIsLocked"
-  case inactive, sleep, powerOff
+  case screenUnlocked = "com.apple.screenIsUnlocked"
+  case inactive, active, sleep, powerOff
 }
 
 /// Local window decisions only. Extra modifiers always leave system shortcuts alone.

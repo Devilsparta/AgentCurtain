@@ -4,15 +4,22 @@ import Foundation
 
 /// Only the menu app can request a lock. The controller releases display power first.
 struct SystemScreenLocker: ScreenLockControlling {
-  func lockScreen() -> Bool {
+  private typealias RequestLock = @convention(c) () -> Int32
+  // Keep the framework loaded for the lifetime of its function pointer.
+  private static let request: RequestLock? = {
     let path = "/System/Library/PrivateFrameworks/login.framework/Versions/Current/login"
-    if let framework = dlopen(path, RTLD_LAZY | RTLD_LOCAL) {
-      defer { dlclose(framework) }
-      if let symbol = dlsym(framework, "SACLockScreenImmediate") {
-        let request = unsafeBitCast(symbol, to: (@convention(c) () -> Int32).self)
-        return request() == 0
-      }
+    guard let framework = dlopen(path, RTLD_LAZY | RTLD_LOCAL) else { return nil }
+    guard let symbol = dlsym(framework, "SACLockScreenImmediate") else {
+      dlclose(framework)
+      return nil
     }
+    return unsafeBitCast(symbol, to: RequestLock.self)
+  }()
+
+  init() { _ = Self.request }
+
+  func lockScreen() -> Bool {
+    if let request = Self.request { return request() == 0 }
 
     // Display sleep can leave an unlocked session. Prompt for native locking even
     // when the fallback launches successfully and let session events confirm it.

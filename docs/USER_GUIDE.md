@@ -24,7 +24,7 @@ Imagine your assistant is sorting files in Finder while you're taking a call at 
 
 Press **⌃⌘L** to put a scene on every display. People passing by see the scene. An accidental click on the scenery stays there. Your Mac stays unlocked, so tools like [agent-desktop](https://github.com/vercel-labs/agent-desktop) can often keep working by addressing buttons and lists inside Finder directly.
 
-> **Lock on exit in v0.4.0.** With the full curtain up, press Esc while it has focus, press ⌃⌘L again, or click the lower-right button. AgentCurtain asks macOS to lock and keeps the scene in place while it waits for confirmation. Unlock with Touch ID, if available, or your Mac password to return to your desktop.
+> **Lock on exit in v0.4.1.** With the full curtain up, press Esc while it has focus, press ⌃⌘L again, or click the lower-right button. AgentCurtain asks macOS to lock. The scene stays behind the lock screen as it fades in, then freezes two seconds after the lock signal to save power. If your Mac sleeps, the scene freezes immediately. Unlock with Touch ID or your Mac password and the curtain disappears right away, even if you unlock in under two seconds.
 
 Leaving your Mac unattended? **Press ⌃⌘Q and check that it locked.** The curtain helps with shoulder surfing and stray clicks. Anyone with access to the unlocked Mac could still use it.
 
@@ -45,28 +45,22 @@ Open **AgentCurtain** from Applications and [try a preview](#gallery). Homebrew 
 **Manual installation (DMG)**
 
 1. Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and **macOS 14 or later**. This download is for Apple silicon only.
-2. Open the [latest GitHub release](https://github.com/Devilsparta/AgentCurtain/releases/latest). Expand **Assets** and choose the file ending in **`-macos-arm64.dmg`**. For [v0.4.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.0), that's `AgentCurtain-v0.4.0-macos-arm64.dmg`. Skip the Source code links.
+2. Open the [latest GitHub release](https://github.com/Devilsparta/AgentCurtain/releases/latest). Expand **Assets** and choose the file ending in **`-macos-arm64.dmg`**. For [v0.4.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.1), that's `AgentCurtain-v0.4.1-macos-arm64.dmg`. Skip the Source code links.
 3. [Check your download](#verify), then double-click the DMG in Downloads. Drag **AgentCurtain.app** to **Applications** in the Finder sidebar. Wait for the copy to finish, then eject the disk image.
 4. Open Applications and double-click **AgentCurtain**. Look at the top right of your screen. The app lives in the menu bar and has no regular window. Hover over the two overlapping rectangles to see the name “AgentCurtain,” then [try a preview](#gallery).
 
 <a name="verify"></a>
 
 <details>
-<summary><strong>How do I check the download?</strong> See an example for v0.4.0</summary>
+<summary><strong>How do I check the download?</strong> See an example for v0.4.1</summary>
 
 Download `SHA256SUMS.txt` from the same release and open it in TextEdit. Press **⌘Space**, search for Terminal and open it. Paste the line below and press Return. This assumes you saved the DMG in Downloads. Adjust the filename for other versions.
 
 ```bash
-shasum -a 256 ~/Downloads/AgentCurtain-v0.4.0-macos-arm64.dmg
+shasum -a 256 ~/Downloads/AgentCurtain-v0.4.1-macos-arm64.dmg
 ```
 
-Compare the first 64 characters of the result with the line for the **same DMG** in the text file. Use the [official v0.4.0 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.0/SHA256SUMS.txt). Stop if they differ. A match confirms you have the file listed in the release. You still need to trust the source.
-
-**SHA-256 for the v0.4.0 DMG published on GitHub**
-
-```text
-13769b276f526f6df69629cc31ab420c36f472f9bc7731b46d782dd8ef2eb084
-```
+Compare the first 64 characters of the result with the line for the **same DMG** in the text file. Use the [official v0.4.1 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt). Stop if they differ. A match confirms you have the file listed in the release. You still need to trust the source.
 
 </details>
 
@@ -74,7 +68,7 @@ Compare the first 64 characters of the result with the line for the **same DMG**
 
 ### What if macOS can't verify the developer or says the app is damaged?
 
-The v0.4.0 community build uses an ad hoc signature and hasn't been notarized by Apple. Browsers usually mark downloaded files for a safety check when you first open them. Read the exact alert before you proceed.
+The v0.4.1 community build uses an ad hoc signature and hasn't been notarized by Apple. Browsers usually mark downloaded files for a safety check when you first open them. Read the exact alert before you proceed.
 
 - **Developer can't be verified.** If you trust the source and the checksum matches, try opening the app once. Then go to **System Settings → Privacy & Security**, scroll to the blocked app, click **Open Anyway** and follow the prompts. See [Apple's safety guidance](https://support.apple.com/en-us/102445).
 - **Damaged, will damage your computer, or malware detected.** Stop. The file could be corrupt or modified. Discard the download and the copy in Applications, then download and check a fresh copy from the official release. If the warning persists, report the message to the project. Leave the app closed.
@@ -149,7 +143,7 @@ curtain preview --duration 5 --theme kyoto
 | What you want | What to press | What happens |
 | --- | --- | --- |
 | Cover your screens while your assistant works | **⌃⌘L** or **Show curtain** in the menu | The full curtain stays up with no timer. Clicks on the scenery, drags and scrolling leave it up |
-| Get back to your Mac from the full curtain | **Esc**, **⌃⌘L** again, or **Lock Mac (Esc)** in the lower-right corner | The app requests a lock and waits for confirmation before removing the curtain. Unlock through macOS |
+| Get back to your Mac from the full curtain | **Esc**, **⌃⌘L** again, or **Lock Mac (Esc)** in the lower-right corner | The curtain stays behind the macOS lock screen until you unlock or return to the session |
 | Lock immediately | **⌃⌘Q** | macOS handles this shortcut directly, even during a preview |
 | Accidentally let go of Control | **⌘Q / ⌘W / ⌘H / ⌘M** | The focused curtain catches quit, close, hide and minimize shortcuts. If another app has focus, it gets the keystrokes |
 

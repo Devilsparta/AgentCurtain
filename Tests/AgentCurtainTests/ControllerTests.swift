@@ -75,8 +75,11 @@ struct ControllerTests {
     _ = f.controller.handle(Request(.show))
     f.desktop.state = state
     f.controller.tick()
-    #expect(!f.desktop.visible)
+    #expect(f.desktop.visible && !f.power.active)
     #expect(f.controller.handle(Request(.show)).error?.code == state.rawValue)
+    #expect(f.desktop.hideCount == 0)
+    f.controller.sessionChanged(.active)
+    #expect(!f.desktop.visible)
   }
   @Test func validationAtSocketBoundary() {
     let f = Fixture()

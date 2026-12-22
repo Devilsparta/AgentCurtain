@@ -9,7 +9,7 @@ final class Artwork: NSView {
   private var diorama: Diorama?
   private var renderer: SCNView?
   private var plan: Presentation
-  private var stopped = false
+  private var frozen = false
 
   init(frame: NSRect, theme: Theme, plan: Presentation) {
     self.plan = plan
@@ -37,7 +37,7 @@ final class Artwork: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
   private func install(_ art: Diorama) {
-    guard !stopped, window != nil else { return }
+    guard !frozen, window != nil else { return }
     let view = SCNView(
       frame: bounds,
       options: [SCNView.Option.preferredRenderingAPI.rawValue: SCNRenderingAPI.metal.rawValue])
@@ -55,6 +55,7 @@ final class Artwork: NSView {
   }
 
   func apply(_ plan: Presentation) {
+    guard !frozen else { return }
     self.plan = plan
     guard let view = renderer, let art = diorama else { return }
     art.setSpeed(plan.speedMultiplier)
@@ -66,11 +67,18 @@ final class Artwork: NSView {
     view.needsDisplay = true
   }
 
-  func stop() {
-    stopped = true
+  // Keep the last drawable and opaque backing. Also reject late scene builds
+  // and playback changes until the entire window is torn down.
+  func freezeForLock() {
+    guard !frozen else { return }
+    frozen = true
     renderer?.rendersContinuously = false
     renderer?.isPlaying = false
     renderer?.delegate = nil
+  }
+
+  func stop() {
+    freezeForLock()
     renderer?.scene = nil
     renderer?.removeFromSuperview()
     renderer = nil

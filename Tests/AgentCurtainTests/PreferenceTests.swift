@@ -225,6 +225,8 @@ struct PowerPolicyTests {
     f.controller.requestOSLockAndDismiss()
     #expect(!f.controller.mode.allowsDesktopMenuActions && f.desktop.visible)
     f.controller.sessionChanged(.screenLocked)
+    #expect(f.desktop.visible && !f.controller.mode.allowsDesktopMenuActions)
+    f.controller.sessionChanged(.screenUnlocked)
     #expect(f.controller.mode.allowsDesktopMenuActions)
   }
 
@@ -263,6 +265,8 @@ struct PowerPolicyTests {
     f.controller.tick()
     #expect(!f.power.active && f.desktop.visible && f.locker.calls == 1)
     f.controller.sessionChanged(.screenLocked)
+    #expect(f.desktop.visible && !f.controller.mode.allowsDesktopMenuActions)
+    f.controller.sessionChanged(.screenUnlocked)
     #expect(!f.desktop.visible && f.power.releases == 1)
   }
 }

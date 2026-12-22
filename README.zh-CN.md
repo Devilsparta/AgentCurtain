@@ -1,6 +1,6 @@
 # AgentCurtain
 
-[English](README.md) · **[📖 保姆级使用指南（5 分钟上手）](docs/USER_GUIDE.zh-CN.md)** · [下载 v0.4.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.0) · macOS 14 及以上版本 · Apple Silicon · MIT
+[English](README.md) · **[📖 保姆级使用指南（5 分钟上手）](docs/USER_GUIDE.zh-CN.md)** · [下载 v0.4.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.1) · macOS 14 及以上版本 · Apple Silicon · MIT
 
 AgentCurtain 是面向所有 macOS AI 桌面智能体的独立开源隐私幕布。按 **⌃⌘L**，六套原生 Metal 3D 场景为桌面遮挡视线，支持最高 120 fps、限时防休眠和退出时锁屏。后台工具仍可通过辅助功能或浏览器接口操作目标应用。
 
@@ -8,7 +8,7 @@ AgentCurtain 是面向所有 macOS AI 桌面智能体的独立开源隐私幕布
 
 **第一次用？** 跟着[图文指南](docs/USER_GUIDE.zh-CN.md#install)安装，再从菜单栏选「预览 4 秒」。预览结束直接回到桌面。
 
-## v0.4.0 幕布主题
+## v0.4.1 幕布主题
 
 <table>
   <tr>
@@ -35,13 +35,7 @@ brew install --cask devilsparta/tap/agent-curtain
 
 **手动安装（DMG）**
 
-升级时先退出旧版菜单栏应用。下载 `AgentCurtain-v0.4.0-macos-arm64.dmg`，对照[SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.0/SHA256SUMS.txt) 核对 SHA-256。
-
-**GitHub 发布版 v0.4.0 DMG 的 SHA-256**
-
-```text
-13769b276f526f6df69629cc31ab420c36f472f9bc7731b46d782dd8ef2eb084
-```
+升级时先退出旧版菜单栏应用。下载 `AgentCurtain-v0.4.1-macos-arm64.dmg`，对照[SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt) 核对 SHA-256。
 
 也可下载 ZIP 或 tar.gz 并校验对应条目。把 `AgentCurtain.app` 复制到“应用程序”后打开。菜单栏图标提供 4 秒预览、快捷键开关、诊断与退出。公开发行包采用临时签名，未经 Apple 公证。若系统阻止打开，请先[核对下载文件并查看提示](docs/USER_GUIDE.zh-CN.md#first-open)。
 
@@ -110,17 +104,17 @@ agent-curtain off
 
 幕布窗口标题和辅助功能帮助会向桌面工具说明这是用户主动开启的防窥层。其他软件可能忽略这些提示。Agent 应直接操作目标应用，将右下角退出按钮留给本地用户。
 
-### v0.4.0 正式幕布退出时锁屏
+### v0.4.1 正式幕布退出时锁屏
 
 | 操作 | 正式幕布（`mode: privacy`） | 预览（`mode: preview`） |
 | --- | --- | --- |
-| 有焦点时按 Esc、已注册的 ⌃⌘L、菜单开关或 CLI `toggle` | 请求 macOS 锁屏，等待确认期间继续遮挡 | 直接回到桌面 |
+| 有焦点时按 Esc、已注册的 ⌃⌘L、菜单开关或 CLI `toggle` | 请求 macOS 锁屏，保留幕布直至解锁或会话恢复 | 直接回到桌面 |
 | 任意显示器右下角按钮 | **锁屏并退出 (Esc)** | **退出预览 (Esc)** |
 | 倒计时结束 | 无倒计时 | 直接回到桌面 |
 | ⌃⌘Q | 原生系统锁屏 | 原生系统锁屏 |
 | `off` 或 `stop` | 直接撤幕，不请求锁屏 | 结束预览 |
 
-应用先释放显示器和系统的防休眠断言，再调用私有入口 `SACLockScreenImmediate`。即使调用成功，也要等到锁屏通知、检测到会话已锁定或会话切走才撤幕。返回时通过 macOS 原生 Touch ID 或密码解锁。应用始终保留系统 ⌃⌘Q 快捷键。
+应用先释放显示器和系统的防休眠断言，再调用私有入口 `SACLockScreenImmediate`。⌃⌘Q 始终由 macOS 处理。系统发出锁屏信号时，锁屏画面可能还在淡入，高刷新率外接屏上尤其明显。正式幕布会继续留在锁屏界面下方，从首次锁屏或会话失活信号起计时，满 2 秒停止连续渲染，保留不透明窗口。若 Mac 进入睡眠，幕布立即静止。解锁或会话恢复时，应用立即撤窗，不抢焦点，即使在这 2 秒内解锁也一样。
 
 若找不到私有入口，应用会通过 `pmset displaysleepnow` 请求显示器休眠。[唤醒时何时需要密码取决于 Mac 的设置](https://support.apple.com/zh-cn/guide/mac-help/mchlp2270/mac)。等待锁屏期间，单凭休眠不能确认锁屏。若请求失败或 2 秒后仍未确认，幕布会继续显示，右下角提示**请按 ⌃⌘Q 锁定 Mac**。超时只触发提示，不会撤幕。
 
@@ -182,7 +176,7 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 使用 `exec --json` 时，子进程标准输出会转到标准错误，标准输出只保留一份 JSON。即使 `ok` 为真也应检查子进程退出码。
 
 ```json
-{"version":"0.4.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.4.1","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## 配置与限制
@@ -202,7 +196,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.4.0
+./scripts/package-release.sh 0.4.1
 ```
 
 单元测试用协议替身模拟窗口、会话、权限、快捷键、配置、电源断言、锁屏请求和子进程。套接字测试使用私有临时目录。冒烟测试仅查询帮助、状态和诊断，不启动真实幕布、注册快捷键或锁屏。

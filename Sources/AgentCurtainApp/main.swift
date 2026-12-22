@@ -46,7 +46,16 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       self, selector: #selector(locked(_:)),
       name: Notification.Name(SessionEvent.screenLocked.rawValue), object: nil,
       suspensionBehavior: .deliverImmediately)
+    DistributedNotificationCenter.default().addObserver(
+      self, selector: #selector(unlocked(_:)),
+      name: Notification.Name(SessionEvent.screenUnlocked.rawValue), object: nil,
+      suspensionBehavior: .deliverImmediately)
     let center = NSWorkspace.shared.notificationCenter
+    center.addObserver(
+      self, selector: #selector(active(_:)), name: NSWorkspace.sessionDidBecomeActiveNotification,
+      object: nil)
+    center.addObserver(
+      self, selector: #selector(woke(_:)), name: NSWorkspace.didWakeNotification, object: nil)
     center.addObserver(
       self, selector: #selector(inactive(_:)), name: NSWorkspace.sessionDidResignActiveNotification,
       object: nil)
@@ -73,18 +82,27 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let symbol = visible ? "rectangle.inset.filled" : "rectangle.on.rectangle"
     item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "AgentCurtain")
     item.button?.toolTip = "AgentCurtain"
-    if visible, timer == nil {
-      let tick = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
-        guard let self else { return }
-        self.curtain.tick()
-        if self.curtain.mode == .hidden { self.update() }
-      }
-      RunLoop.main.add(tick, forMode: .common)
-      timer = tick
-    } else if !visible {
+    scheduleTick()
+  }
+
+  private func scheduleTick() {
+    guard let delay = curtain.nextTickDelay else {
       timer?.invalidate()
       timer = nil
+      return
     }
+    // IPC traffic must never postpone a scheduled freeze.
+    if let timer, timer.fireDate.timeIntervalSinceNow <= delay { return }
+    timer?.invalidate()
+    let tick = Timer(fire: Date(timeIntervalSinceNow: delay), interval: 0, repeats: false) {
+      [weak self] _ in
+      guard let self else { return }
+      self.timer = nil
+      self.curtain.tick()
+      if self.curtain.mode == .hidden { self.update() } else { self.scheduleTick() }
+    }
+    RunLoop.main.add(tick, forMode: .common)
+    timer = tick
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
@@ -273,6 +291,12 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     update()
   }
   @objc private func locked(_ note: Notification) { sessionChanged(.screenLocked) }
+  @objc private func unlocked(_ note: Notification) { sessionChanged(.screenUnlocked) }
+  @objc private func active(_ note: Notification) { sessionChanged(.active) }
+  @objc private func woke(_ note: Notification) {
+    curtain.tick()
+    update()
+  }
   @objc private func inactive(_ note: Notification) { sessionChanged(.inactive) }
   @objc private func sleeping(_ note: Notification) { sessionChanged(.sleep) }
   @objc private func shutdown(_ note: Notification) { sessionChanged(.powerOff) }

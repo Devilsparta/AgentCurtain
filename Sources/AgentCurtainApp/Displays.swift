@@ -221,6 +221,10 @@ final class Displays: CurtainDisplaying {
     }
   }
 
+  func freezeForLock() {
+    windows.forEach { $0.artwork?.freezeForLock() }
+  }
+
   func showLockHint() {
     windows.forEach { $0.surface?.showLockHint() }
   }

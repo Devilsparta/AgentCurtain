@@ -166,7 +166,10 @@ struct ExecutionTests {
     #expect {
       try execute(args, detector: f.desktop, runner: runner, control: f.controller.handle)
     } throws: { ($0 as? CurtainError)?.code == "os_screen_locked" }
-    #expect(!f.desktop.visible)
+    #expect(f.desktop.visible && !f.power.active)
+    f.desktop.state = .unlocked
+    f.controller.tick()
+    #expect(!f.desktop.visible && !f.desktop.restoredFocus)
   }
 
   @Test func unavailableDisplayBlocksCommand() throws {

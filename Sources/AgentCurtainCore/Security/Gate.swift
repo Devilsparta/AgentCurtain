@@ -6,7 +6,10 @@ public struct LivePermissions: PermissionChecking {
   public func trusted() -> Bool { AXIsProcessTrusted() }
 }
 public func requireDesktop(_ detector: SessionDetecting) throws {
-  let session = detector.current()
+  try requireDesktop(detector.current())
+}
+
+func requireDesktop(_ session: Session) throws {
   guard session == .unlocked else {
     throw CurtainError(
       session.rawValue, "An unlocked local desktop is required.",

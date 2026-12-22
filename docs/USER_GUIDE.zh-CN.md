@@ -24,7 +24,7 @@ AgentCurtain 是为所有 macOS AI 桌面智能体设计的独立开源隐私幕
 
 按 **⌃⌘L** 则会在每块屏幕上盖一层幕布。旁人看到的是风景，点在幕布空白处也碰不到下面的文件。Mac 仍然解锁，所以 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 这类能直接找到应用按钮和列表的工具，通常可以继续工作。
 
-> **v0.4.0 的「只锁不露」** 指正式幕布的本机退出方式。按 Esc（幕布有焦点时）、再按 ⌃⌘L 或点右下角按钮，应用先请求苹果锁屏，等待确认时继续遮挡。回来后用 Touch ID（如可用）或系统密码解锁，就能看到桌面。
+> **v0.4.1 的「只锁不露」** 指正式幕布的本机退出方式。按 Esc（幕布有焦点时）、再按 ⌃⌘L 或点右下角按钮，应用会请求 macOS 锁屏。锁屏画面淡入时，幕布仍在下方遮挡桌面。收到锁屏信号 2 秒后，画面静止以节省电量，若 Mac 进入睡眠则立即静止。用 Touch ID 或系统密码解锁后，幕布立即消失，即使不到 2 秒就解锁也一样。
 
 如果你要离开无人照看的 Mac，**直接按 ⌃⌘Q 并确认已锁定**。幕布用来防旁观和鼠标误点，无法阻止他人使用这台仍解锁的电脑。
 
@@ -43,28 +43,22 @@ brew install --cask devilsparta/tap/agent-curtain
 **手动安装（DMG）**
 
 1. 点左上角 ** → 关于本机**。确认「芯片」是 Apple M 系列，macOS 版本为 **14 或更高**。Intel Mac 不适用此安装包。
-2. 打开 [GitHub Releases 最新版页面](https://github.com/Devilsparta/AgentCurtain/releases/latest)，在 **Assets** 展开下载列表，选名字以 **`-macos-arm64.dmg`** 结尾的文件。以 [v0.4.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.0) 为例，文件名是 `AgentCurtain-v0.4.0-macos-arm64.dmg`。跳过 Source code。
+2. 打开 [GitHub Releases 最新版页面](https://github.com/Devilsparta/AgentCurtain/releases/latest)，在 **Assets** 展开下载列表，选名字以 **`-macos-arm64.dmg`** 结尾的文件。以 [v0.4.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.1) 为例，文件名是 `AgentCurtain-v0.4.1-macos-arm64.dmg`。跳过 Source code。
 3. [核对下载文件](#verify)后，双击「下载」文件夹里的 DMG。把 **AgentCurtain.app** 拖到访达侧边栏的「应用程序」。等复制完成，推出安装磁盘。
 4. 打开「应用程序」，双击 **AgentCurtain**。它住在屏幕顶部菜单栏，平时没有主窗口。把鼠标停在两个重叠矩形上，看到「AgentCurtain」即可[开始预览](#gallery)。
 
 <a name="verify"></a>
 
 <details>
-<summary><strong>如何核对下载文件？</strong> 展开看 v0.4.0 的例子</summary>
+<summary><strong>如何核对下载文件？</strong> 展开看 v0.4.1 的例子</summary>
 
 在同一发布页下载 `SHA256SUMS.txt`，用文本编辑打开。按 **⌘空格**，搜索「终端」并打开，粘贴下面这行，按回车。假设 DMG 保存在默认的「下载」文件夹，其他版本请替换文件名。
 
 ```bash
-shasum -a 256 ~/Downloads/AgentCurtain-v0.4.0-macos-arm64.dmg
+shasum -a 256 ~/Downloads/AgentCurtain-v0.4.1-macos-arm64.dmg
 ```
 
-把结果开头的 64 位字符与清单里 **同名 DMG 那一行**逐字对照。请使用 [v0.4.0 官方 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.0/SHA256SUMS.txt)。不一致就停止安装。匹配说明文件与发布清单一致，仍需自行判断是否信任来源。
-
-**GitHub 发布版 v0.4.0 DMG 的 SHA-256**
-
-```text
-13769b276f526f6df69629cc31ab420c36f472f9bc7731b46d782dd8ef2eb084
-```
+把结果开头的 64 位字符与清单里 **同名 DMG 那一行**逐字对照。请使用 [v0.4.1 官方 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt)。不一致就停止安装。匹配说明文件与发布清单一致，仍需自行判断是否信任来源。
 
 </details>
 
@@ -72,7 +66,7 @@ shasum -a 256 ~/Downloads/AgentCurtain-v0.4.0-macos-arm64.dmg
 
 ### 首次打开提示「无法验证开发者」或「已损坏」怎么办？
 
-社区版 v0.4.0 采用临时签名，未经 Apple 公证。浏览器下载的文件通常带隔离标记，macOS 会在首次打开时检查它。请先看清提示。
+社区版 v0.4.1 采用临时签名，未经 Apple 公证。浏览器下载的文件通常带隔离标记，macOS 会在首次打开时检查它。请先看清提示。
 
 - **无法验证开发者**：确认来源可信、校验一致后，尝试打开一次，再去 **系统设置 → 隐私与安全性**，向下找到被拦截的应用，点「仍要打开」并按系统提示确认。详见 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。
 - **已损坏、将损坏电脑或检测到恶意软件**：停止打开。文件可能确实损坏或被修改。删除下载和已复制的应用，回官方发布页重新下载并核对。警告持续出现时请保留提示文字向项目反馈，不要强行运行。
@@ -147,7 +141,7 @@ curtain preview --duration 5 --theme kyoto
 | 你想做什么 | 操作 | 会发生什么 |
 | --- | --- | --- |
 | 挡住屏幕，让 AI 继续工作 | **⌃⌘L** 或菜单「显示隐私遮罩」 | 开启正式幕布，没有倒计时。空白处单击、拖动、滚动都不会退出 |
-| 从正式幕布回到 Mac | **Esc**、再按 **⌃⌘L** 或移到右下角点 **锁屏并退出 (Esc)** | 请求系统锁屏，确认后撤幕。用苹果原生方式解锁 |
+| 从正式幕布回到 Mac | **Esc**、再按 **⌃⌘L** 或移到右下角点 **锁屏并退出 (Esc)** | 请求系统锁屏，解锁或会话恢复时撤幕 |
 | 直接锁定电脑 | **⌃⌘Q** | 随时交给 macOS 处理，预览时也会真锁屏 |
 | 手滑少按了 Control | **⌘Q / ⌘W / ⌘H / ⌘M** | 幕布有焦点时会拦住这些误关、隐藏或最小化操作。焦点在别处时，按键仍由那个应用处理 |
 
