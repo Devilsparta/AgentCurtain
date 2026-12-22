@@ -62,6 +62,12 @@ shasum -a 256 ~/Downloads/AgentCurtain-v0.4.1-macos-arm64.dmg
 
 Compare the first 64 characters of the result with the line for the **same DMG** in the text file. Use the [official v0.4.1 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt). Stop if they differ. A match confirms you have the file listed in the release. You still need to trust the source.
 
+**SHA-256 for the v0.4.1 DMG published on GitHub**
+
+```text
+e3997349d2de3cd9a9d2678eeb671fc24273436ac1ce651d8fd386b38c3942fa
+```
+
 </details>
 
 <a name="first-open"></a>

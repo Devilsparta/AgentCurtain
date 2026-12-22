@@ -37,6 +37,12 @@ brew install --cask devilsparta/tap/agent-curtain
 
 升级时先退出旧版菜单栏应用。下载 `AgentCurtain-v0.4.1-macos-arm64.dmg`，对照[SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt) 核对 SHA-256。
 
+**GitHub 发布版 v0.4.1 DMG 的 SHA-256**
+
+```text
+e3997349d2de3cd9a9d2678eeb671fc24273436ac1ce651d8fd386b38c3942fa
+```
+
 也可下载 ZIP 或 tar.gz 并校验对应条目。把 `AgentCurtain.app` 复制到“应用程序”后打开。菜单栏图标提供 4 秒预览、快捷键开关、诊断与退出。公开发行包采用临时签名，未经 Apple 公证。若系统阻止打开，请先[核对下载文件并查看提示](docs/USER_GUIDE.zh-CN.md#first-open)。
 
 发行包包含 `bin/agent-curtain` 和短别名软链 `bin/curtain`。便携使用时请保留同级的应用。如果只复制了应用，可使用内置 CLI。

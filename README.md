@@ -37,6 +37,12 @@ brew install --cask devilsparta/tap/agent-curtain
 
 Quit any older menu bar instance before upgrading. Verify `AgentCurtain-v0.4.1-macos-arm64.dmg` against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt).
 
+**SHA-256 for the v0.4.1 DMG published on GitHub**
+
+```text
+e3997349d2de3cd9a9d2678eeb671fc24273436ac1ce651d8fd386b38c3942fa
+```
+
 ZIP and tar.gz downloads have separate entries. Copy `AgentCurtain.app` to Applications and open it. The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit. The published builds are ad-hoc signed and have not been notarized. If macOS blocks the app, [check the download and read the warning](docs/USER_GUIDE.md#first-open).
 
 The package includes `bin/agent-curtain` and its symlink `bin/curtain`. Keep the app beside `bin` when using the portable layout. If you copied only the app, use the embedded CLI.

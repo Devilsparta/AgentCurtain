@@ -7,6 +7,12 @@ description: Check macOS desktop readiness and add a multi-display privacy curta
 
 An independent macOS privacy curtain for Claude Computer Use, Codex, Antigravity, OpenClaw, Doubao, WorkBuddy, Peekaboo, agent-desktop, Claude Code, Gemini CLI and browser automation tools. Choose an interaction method supported by the target app and the user's permissions. For installation, quit older versions, verify the Apple silicon DMG against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt) and copy AgentCurtain.app into Applications. See the [user guide](../../docs/USER_GUIDE.md) or [中文指南](../../docs/USER_GUIDE.zh-CN.md).
 
+**SHA-256 for the v0.4.1 DMG published on GitHub**
+
+```text
+e3997349d2de3cd9a9d2678eeb671fc24273436ac1ce651d8fd386b38c3942fa
+```
+
 Read `agent-curtain status --json` before the task. Stop on connection errors, an off-console session, `lock_pending: true` or `desktop_available: false`.
 
 | data.state | Next action |

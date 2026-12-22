@@ -60,6 +60,12 @@ shasum -a 256 ~/Downloads/AgentCurtain-v0.4.1-macos-arm64.dmg
 
 把结果开头的 64 位字符与清单里 **同名 DMG 那一行**逐字对照。请使用 [v0.4.1 官方 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt)。不一致就停止安装。匹配说明文件与发布清单一致，仍需自行判断是否信任来源。
 
+**GitHub 发布版 v0.4.1 DMG 的 SHA-256**
+
+```text
+e3997349d2de3cd9a9d2678eeb671fc24273436ac1ce651d8fd386b38c3942fa
+```
+
 </details>
 
 <a name="first-open"></a>
