@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 cli=./dist/bin/agent-curtain
 "$cli" --help
 "$cli" status --json | jq -e '
-  .ok and .command == "status" and .version == "0.4.1" and
+  .ok and .command == "status" and .version == "0.4.2" and
   (.data | .hotkey_hijacked == false and
     (.lock_pending | type == "boolean") and (.security | contains("Control-Command-Q")) and
     (.theme | test("^(aurelia|yunagi|kyoto|solaris|aurora|cyber|minimal|random)$")) and

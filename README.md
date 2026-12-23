@@ -1,14 +1,14 @@
 # AgentCurtain
 
-[简体中文](README.zh-CN.md) · **[📖 User Guide (5-Minute Quick Start)](docs/USER_GUIDE.md)** · [Download v0.4.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.1) · macOS 14+ · Apple Silicon · MIT
+[简体中文](README.zh-CN.md) · **[📖 User Guide (5-Minute Quick Start)](docs/USER_GUIDE.md)** · [Download v0.4.2](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.2) · macOS 14+ · Apple Silicon · MIT
 
-AgentCurtain is an independent, open-source privacy curtain for macOS AI computer-use agents. Press **⌃⌘L** to cover your displays while tools work through Accessibility or browser APIs. Choose from six native Metal scenes, up to 120 fps, timed sleep prevention and Lock-on-Exit.
+AgentCurtain is an independent, open-source privacy curtain for macOS AI computer-use agents. Press **⌃⌘L** to cover your displays while tools work through Accessibility or browser APIs. Choose from six native Metal scenes, up to 120 fps, timed sleep prevention, native `⌘Tab` / `⌥⌘Esc` lockdown, focus protection and Lock-on-Exit.
 
-> **Your Mac stays unlocked behind the curtain.** Local exit from a full curtain requests macOS lock. Previews and explicit CLI removal can reveal the desktop. Press **⌃⌘Q** to lock macOS before leaving the computer unattended. AgentCurtain never asks for credentials, changes authentication settings or installs a global input filter.
+> **Honest security boundary (v0.4.2).** While the full curtain is active, it blocks shoulder surfing, stray clicks/drags, plain keyboard input, **⌘Q**, **⌘Tab** app/Space switching, **⌥⌘Esc** Force Quit bypasses and background focus theft—and local exit (**Esc**, **⌃⌘L**, or the corner button) triggers native macOS lock first with zero desktop flash. To keep Accessibility (AX), browser CDP, single-window capture and CLI/MCP agents running, the underlying macOS user session stays unlocked (whole-screen screenshot + global coordinate click modes see the curtain by design), so it does not defend against USB/HID hardware injection or physical tampering. **⌃⌘Q** triggers native macOS lock directly at any time. AgentCurtain never asks for credentials, changes authentication settings or installs a global keyboard hook.
 
 **New here?** Follow the [installation guide](docs/USER_GUIDE.md#install), then choose **Preview for 4 seconds** in the menu bar. The preview returns you directly to your desktop.
 
-## Themes in v0.4.1
+## Themes in v0.4.2
 
 <table>
   <tr>
@@ -35,13 +35,7 @@ brew install --cask devilsparta/tap/agent-curtain
 
 **Manual installation (DMG)**
 
-Quit any older menu bar instance before upgrading. Verify `AgentCurtain-v0.4.1-macos-arm64.dmg` against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt).
-
-**SHA-256 for the v0.4.1 DMG published on GitHub**
-
-```text
-e3997349d2de3cd9a9d2678eeb671fc24273436ac1ce651d8fd386b38c3942fa
-```
+Quit any older menu bar instance before upgrading. Verify `AgentCurtain-v0.4.2-macos-arm64.dmg` against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.2/SHA256SUMS.txt).
 
 ZIP and tar.gz downloads have separate entries. Copy `AgentCurtain.app` to Applications and open it. The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit. The published builds are ad-hoc signed and have not been notarized. If macOS blocks the app, [check the download and read the warning](docs/USER_GUIDE.md#first-open).
 
@@ -110,23 +104,29 @@ Existing `~/.config/agent-curtain/config.json` files still work. With no `power_
 
 Window titles and accessibility help identify the curtain as user-requested privacy protection. These descriptions are advisory. Other software may ignore them. Target the intended app directly and leave the corner exit button to the local user.
 
-### Lock on exit in v0.4.1
+### Full curtain lockdown, watchdog & Lock-on-Exit in v0.4.2
 
 | Action | Full curtain (`mode: privacy`) | Preview (`mode: preview`) |
 | --- | --- | --- |
-| Esc with focus, registered ⌃⌘L, menu toggle or CLI `toggle` | Request macOS lock and keep the windows in place until unlock or session return | Return to the desktop |
+| Esc with focus, registered ⌃⌘L, menu toggle or CLI `toggle` | Clear presentation lockdown, request macOS lock and keep the windows in place until unlock or session return | Return to the desktop |
 | Lower-right button on any display | **Lock Mac (Esc)** | **Exit preview (Esc)** |
+| `⌘Tab`, Space gestures, `⌥⌘Esc` / `⇧⌥⌘Esc` | Disabled natively via `NSApp.presentationOptions` (zero global hooks, zero extra permissions) | Normal macOS behavior |
+| Background app steals focus | Reclaimed automatically during standalone full curtain (paused during `exec --curtain`) | Normal macOS behavior |
 | Countdown completes | No countdown | Return to the desktop |
-| ⌃⌘Q | Native macOS lock | Native macOS lock |
-| `off` or `stop` | Remove coverage without requesting a lock | End preview |
+| ⌃⌘Q | Native macOS lock (immediately clears presentation options and hides on unlock) | Native macOS lock |
+| `off` or `stop` | Clear presentation lockdown and remove coverage without requesting a lock | End preview |
 
-The app releases both idle sleep assertions before calling the private `SACLockScreenImmediate` entry point. It leaves ⌃⌘Q to macOS. A lock signal can arrive while the lock screen is still fading in, especially on high-refresh external displays. The full curtain now stays behind the lock screen. Two seconds after the first lock or session deactivation signal, AgentCurtain stops continuous rendering and retains the opaque windows. Sleep freezes them immediately. Unlocking or returning to the session removes them without switching focus, even during those first two seconds.
+While a full curtain is active (not `preview`, not `lock_pending`, not `os_screen_locked`), AgentCurtain sets `NSApp.presentationOptions = [.hideDock, .hideMenuBar, .disableProcessSwitching, .disableForceQuit]` at the macOS WindowServer layer—with zero global keyboard hooks and zero extra permissions. During standalone full coverage (outside `exec --curtain`), if a background app unexpectedly steals activation or the primary curtain loses key status, AgentCurtain immediately reclaims focus so physical keystrokes never land in underlying apps. Presentation options reset to `[]` immediately on `lock_pending`, `os_screen_locked`, dismissal or exit.
 
-If the private symbol is unavailable, the app requests display sleep with `pmset displaysleepnow`. [The password delay depends on your Mac settings](https://support.apple.com/guide/mac-help/mchlp2270/mac). Sleep alone cannot confirm a pending lock. If the request fails or macOS has not confirmed it after two seconds, the curtain stays up with a **Press ⌃⌘Q to lock Mac** prompt. The timeout only shows a hint.
+Because `⌥⌘Esc` is disabled during full coverage, an independent background heartbeat watchdog thread monitors main-thread responsiveness every 1.5s using monotonic awake-only uptime (`CLOCK_UPTIME_RAW`, which pauses during system sleep so waking never triggers a false alarm). If the UI/Metal main thread stalls for more than 4.5s of awake uptime, the background thread invokes preloaded `SACLockScreenImmediate()` to lock macOS first (zero desktop exposure), waits 300 ms, and terminates the wedged process cleanly with `_exit(0)`.
+
+The app releases both idle sleep assertions and clears presentation options before calling the private `SACLockScreenImmediate` entry point. It leaves ⌃⌘Q to macOS. A lock signal can arrive while the lock screen is still fading in, especially on high-refresh external displays. The full curtain stays behind the lock screen. Two seconds after the first lock or session deactivation signal, AgentCurtain stops continuous rendering and retains the opaque windows. Sleep freezes them immediately. Unlocking or returning to the session removes them without switching focus, even during those first two seconds.
+
+If the private symbol is unavailable, the app requests display sleep with `pmset displaysleepnow`. [The password delay depends on your Mac settings](https://support.apple.com/guide/mac-help/mchlp2270/mac). Sleep alone cannot confirm a pending lock. If the request fails or macOS has not confirmed it after two seconds, the curtain stays up with a **Press ⌃⌘Q to lock Mac** prompt (with presentation options already cleared). The timeout only shows a hint.
 
 While `lock_pending` is true, `desktop_available` is false. Stop desktop work even if `state` is still `curtain_active`. A local exit cancels supervised tasks. Their cleanup cannot uncover a pending lock. Use `off` or `stop` only when it is safe to reveal the desktop.
 
-Blank clicks, drags and scrolling leave coverage in place. The focused curtain consumes ⌘Q, ⌘W, ⌘H and ⌘M locally. Other apps retain their own shortcuts when focused. The full curtain omits Quit and Diagnostics from the menu to avoid revealing the desktop. Crashes, forced termination and other processes under the same account can still expose it.
+Blank clicks, drags and scrolling leave coverage in place. The focused curtain consumes ⌘Q, ⌘W, ⌘H and ⌘M locally. The full curtain omits Quit and Diagnostics from the menu to avoid revealing the desktop. Because the underlying macOS session remains unlocked so AX, CDP, single-window capture and CLI/MCP agents can run (whole-screen vision + global click modes see the curtain by design), AgentCurtain does not defend against USB/HID hardware injection, physical tampering or same-account processes explicitly calling `off`/`stop`.
 
 ## Work with AI agents
 
@@ -182,7 +182,7 @@ Place `--json` before the child separator. Every command supports an envelope co
 With `exec --json`, child stdout is routed to stderr so stdout contains just the envelope. Check the child exit code even when `ok` is true.
 
 ```json
-{"version":"0.4.1","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.4.2","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## Configuration and limits
@@ -202,7 +202,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.4.1
+./scripts/package-release.sh 0.4.2
 ```
 
 Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration, power assertions, lock requests and child commands. Socket tests use a private temporary directory. Smoke checks run only help, status and doctor. These checks do not exercise live windows, hotkeys or locking.

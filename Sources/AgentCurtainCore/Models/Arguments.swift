@@ -11,16 +11,17 @@ public struct Arguments {
       fps [auto|120|60|30|15|static]
       power [off|curtain|30m|1h|2h|4h]
       power guard [0|10|20|30]
-      lock                                  alias for on, visual privacy only
+      lock                                  alias for on (full privacy curtain)
       preview [--duration 4] [--theme NAME]
       status | doctor
       hotkey status | enable | restore     app shortcuts only (⌃⌘L)
       exec [--curtain] [--keep-curtain] [--json] -- COMMAND [ARG...]
       --help
 
-    Esc, the app shortcut, the corner button and toggle request a Mac lock on exit.
+    Full curtain blocks shoulder surfing, stray input, ⌘Tab, ⌥⌘Esc and focus theft.
+    Esc, the app shortcut, the corner button and toggle request macOS lock on exit (0-frame exposure).
+    The macOS session stays unlocked for AX/CDP/CLI agents; press Control-Command-Q anytime to lock macOS directly.
     Preview, off and stop dismiss without locking.
-    A curtain is visual privacy only. Use Control-Command-Q to lock macOS.
     """
   public let command: String
   public let json: Bool

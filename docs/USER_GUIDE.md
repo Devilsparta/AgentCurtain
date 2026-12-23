@@ -24,9 +24,9 @@ Imagine your assistant is sorting files in Finder while you're taking a call at 
 
 Press **⌃⌘L** to put a scene on every display. People passing by see the scene. An accidental click on the scenery stays there. Your Mac stays unlocked, so tools like [agent-desktop](https://github.com/vercel-labs/agent-desktop) can often keep working by addressing buttons and lists inside Finder directly.
 
-> **Lock on exit in v0.4.1.** With the full curtain up, press Esc while it has focus, press ⌃⌘L again, or click the lower-right button. AgentCurtain asks macOS to lock. The scene stays behind the lock screen as it fades in, then freezes two seconds after the lock signal to save power. If your Mac sleeps, the scene freezes immediately. Unlock with Touch ID or your Mac password and the curtain disappears right away, even if you unlock in under two seconds.
+> **Full curtain lockdown & Lock-on-Exit in v0.4.2.** While the full curtain is active, it blocks shoulder surfing, stray clicks/drags, plain keyboard input, **⌘Q**, **⌘Tab** app/Space switching, **⌥⌘Esc** Force Quit bypasses and background focus theft (with zero global keyboard hooks or extra permissions). Press **Esc**, **⌃⌘L** again, or click the lower-right button to exit: AgentCurtain immediately clears presentation lockdown and triggers native macOS lock first with zero desktop flash, then freezes rendering after two seconds (or immediately on sleep) and clears on Touch ID / password unlock.
 
-Leaving your Mac unattended? **Press ⌃⌘Q and check that it locked.** The curtain helps with shoulder surfing and stray clicks. Anyone with access to the unlocked Mac could still use it.
+**Honest comparison with native macOS lock:** To keep Accessibility (AX), browser CDP, single-window capture and CLI/MCP agents working in the background, the underlying macOS user session stays unlocked (note: whole-screen screenshot + global coordinate click modes see the curtain itself by design). Therefore it does not defend against USB/HID hardware injection or physical tampering. You can still press **⌃⌘Q** anytime to trigger native macOS lock directly.
 
 <a name="install"></a>
 
@@ -45,28 +45,22 @@ Open **AgentCurtain** from Applications and [try a preview](#gallery). Homebrew 
 **Manual installation (DMG)**
 
 1. Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and **macOS 14 or later**. This download is for Apple silicon only.
-2. Open the [latest GitHub release](https://github.com/Devilsparta/AgentCurtain/releases/latest). Expand **Assets** and choose the file ending in **`-macos-arm64.dmg`**. For [v0.4.1](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.1), that's `AgentCurtain-v0.4.1-macos-arm64.dmg`. Skip the Source code links.
+2. Open the [latest GitHub release](https://github.com/Devilsparta/AgentCurtain/releases/latest). Expand **Assets** and choose the file ending in **`-macos-arm64.dmg`**. For [v0.4.2](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.2), that's `AgentCurtain-v0.4.2-macos-arm64.dmg`. Skip the Source code links.
 3. [Check your download](#verify), then double-click the DMG in Downloads. Drag **AgentCurtain.app** to **Applications** in the Finder sidebar. Wait for the copy to finish, then eject the disk image.
 4. Open Applications and double-click **AgentCurtain**. Look at the top right of your screen. The app lives in the menu bar and has no regular window. Hover over the two overlapping rectangles to see the name “AgentCurtain,” then [try a preview](#gallery).
 
 <a name="verify"></a>
 
 <details>
-<summary><strong>How do I check the download?</strong> See an example for v0.4.1</summary>
+<summary><strong>How do I check the download?</strong> See an example for v0.4.2</summary>
 
 Download `SHA256SUMS.txt` from the same release and open it in TextEdit. Press **⌘Space**, search for Terminal and open it. Paste the line below and press Return. This assumes you saved the DMG in Downloads. Adjust the filename for other versions.
 
 ```bash
-shasum -a 256 ~/Downloads/AgentCurtain-v0.4.1-macos-arm64.dmg
+shasum -a 256 ~/Downloads/AgentCurtain-v0.4.2-macos-arm64.dmg
 ```
 
-Compare the first 64 characters of the result with the line for the **same DMG** in the text file. Use the [official v0.4.1 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt). Stop if they differ. A match confirms you have the file listed in the release. You still need to trust the source.
-
-**SHA-256 for the v0.4.1 DMG published on GitHub**
-
-```text
-e3997349d2de3cd9a9d2678eeb671fc24273436ac1ce651d8fd386b38c3942fa
-```
+Compare the first 64 characters of the result with the line for the **same DMG** in the text file. Use the [official v0.4.2 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.2/SHA256SUMS.txt). Stop if they differ. A match confirms you have the file listed in the release. You still need to trust the source.
 
 </details>
 
@@ -74,7 +68,7 @@ e3997349d2de3cd9a9d2678eeb671fc24273436ac1ce651d8fd386b38c3942fa
 
 ### What if macOS can't verify the developer or says the app is damaged?
 
-The v0.4.1 community build uses an ad hoc signature and hasn't been notarized by Apple. Browsers usually mark downloaded files for a safety check when you first open them. Read the exact alert before you proceed.
+The v0.4.2 community build uses an ad hoc signature and hasn't been notarized by Apple. Browsers usually mark downloaded files for a safety check when you first open them. Read the exact alert before you proceed.
 
 - **Developer can't be verified.** If you trust the source and the checksum matches, try opening the app once. Then go to **System Settings → Privacy & Security**, scroll to the blocked app, click **Open Anyway** and follow the prompts. See [Apple's safety guidance](https://support.apple.com/en-us/102445).
 - **Damaged, will damage your computer, or malware detected.** Stop. The file could be corrupt or modified. Discard the download and the copy in Applications, then download and check a fresh copy from the official release. If the warning persists, report the message to the project. Leave the app closed.
@@ -150,8 +144,9 @@ curtain preview --duration 5 --theme kyoto
 | --- | --- | --- |
 | Cover your screens while your assistant works | **⌃⌘L** or **Show curtain** in the menu | The full curtain stays up with no timer. Clicks on the scenery, drags and scrolling leave it up |
 | Get back to your Mac from the full curtain | **Esc**, **⌃⌘L** again, or **Lock Mac (Esc)** in the lower-right corner | The curtain stays behind the macOS lock screen until you unlock or return to the session |
-| Lock immediately | **⌃⌘Q** | macOS handles this shortcut directly, even during a preview |
-| Accidentally let go of Control | **⌘Q / ⌘W / ⌘H / ⌘M** | The focused curtain catches quit, close, hide and minimize shortcuts. If another app has focus, it gets the keystrokes |
+| Lock immediately | **⌃⌘Q** | macOS handles this shortcut directly, immediately clears presentation options, and dismisses the curtain on unlock |
+| Try to switch apps or force quit | **⌘Tab / ⌥⌘Esc / ⇧⌥⌘Esc** | Natively disabled at the WindowServer layer during full curtain (zero global hooks); normal behavior during preview |
+| Accidentally let go of Control | **⌘Q / ⌘W / ⌘H / ⌘M** | Caught locally by the curtain; during standalone full curtain, focus is automatically reclaimed from background apps |
 
 **Esc didn't work?** Click the scenery to focus the curtain and try again, or use the registered global shortcut. If the corner says **Press ⌃⌘Q to lock Mac**, do so. The curtain stays up if the request fails or macOS hasn't confirmed a lock after two seconds. A sleeping display alone doesn't prove your Mac locked.
 
@@ -280,15 +275,16 @@ This example sets **⌃⌘P** as the main shortcut, adds **⌃⌘K**, selects Ra
 
 ## FAQ, privacy limits, updates and removal
 
-### 1. Is my Mac locked under the curtain?
+### 1. How does the full curtain compare to native macOS lock?
 
-No. Exiting the full curtain locally requests a system lock. Until macOS locks, the desktop remains unlocked. Switching Spaces, attaching a display, an app crash or another process in your account can expose it. For access protection, press **⌃⌘Q** and check for the macOS lock screen.
+- **What it blocks:** shoulder surfing, stray clicks and drags, plain keyboard input, **⌘Q**, **⌘Tab** app/Space switching, **⌥⌘Esc** Force Quit bypasses, background focus theft (during standalone full coverage), and attempts to dismiss via **Esc**, **⌃⌘L**, or the corner button (which trigger native macOS lock first with zero desktop flash).
+- **Objective gap vs. native macOS lock:** To keep Accessibility (AX), browser CDP, single-window capture and CLI/MCP agents running, the underlying macOS user session stays unlocked (whole-screen screenshot + global coordinate click modes see the curtain by design). Because of that, it does not defend against USB/HID hardware injection, physical tampering, or same-account processes explicitly calling `off`/`stop`. Press **⌃⌘Q** anytime to trigger native macOS lock directly.
 
-### 2. What if I'm stuck looking at a scene?
+### 2. What if the UI or Metal renderer freezes while `⌥⌘Esc` is disabled?
 
-Try **⌃⌘Q** first. The curtain uses a high macOS window level (typically 1500), below the pointer. It leaves the system lock shortcut alone. You can try **⌥⌘Esc** to open [Force Quit](https://support.apple.com/en-us/102586). Whether that window appears on top and whether the menu bar app is listed can vary.
+You cannot get locked out. First, **⌃⌘Q** always goes directly to macOS to lock the screen and clear the curtain on unlock. Second, AgentCurtain runs an independent background heartbeat watchdog thread using monotonic awake-only uptime (`CLOCK_UPTIME_RAW`, immune to sleep/wake false alarms): if the main thread stops responding for more than **4.5 seconds**, the background thread calls preloaded `SACLockScreenImmediate()` to lock macOS first (zero desktop exposure), waits 300 ms, and terminates the frozen process with `_exit(0)` so unlocking returns you to a clean desktop.
 
-Once it's safe to show the desktop, use an existing terminal to run `agent-curtain off` to remove the curtain or `agent-curtain stop` to remove it and quit. **Both commands and force quitting can expose the desktop immediately.** The full curtain hides Quit and Diagnostics in the menu.
+Once it's safe to show the desktop, an existing terminal or SSH session can also run `agent-curtain off` to remove the curtain or `agent-curtain stop` to remove it and quit. **Both commands reveal the desktop immediately.** The full curtain hides Quit and Diagnostics in the menu.
 
 ### 3. Does it collect my Mac password?
 

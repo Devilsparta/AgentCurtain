@@ -106,6 +106,8 @@ public struct Reply: Codable {
 public final class CurtainController {
   public private(set) var mode = CurtainMode.hidden
   public private(set) var stopping = false
+  public private(set) var guardState = CurtainGuardState.inactive
+  public var onGuardChange: ((CurtainGuardState) -> Void)?
   private let display: CurtainDisplaying
   private let session: SessionDetecting
   private let hotkeys: HotkeyManager
@@ -174,8 +176,26 @@ public final class CurtainController {
     if power.hasAssertions { power.release() }
     awakeReason = power.hasAssertions ? .unavailable : reason
   }
-  deinit { if power.hasAssertions { power.release() } }
+  deinit {
+    if guardState != .inactive {
+      guardState = .inactive
+      onGuardChange?(.inactive)
+    }
+    if power.hasAssertions { power.release() }
+  }
   private var poweringOff = false
+  private func syncGuard() {
+    let next = CurtainGuardState.evaluate(
+      mode: mode,
+      lockPending: lockExit != nil,
+      holdingForLock: hold != nil,
+      hasScopedCommands: !commands.isEmpty,
+      stopping: stopping,
+      poweringOff: poweringOff)
+    guard next != guardState else { return }
+    guardState = next
+    onGuardChange?(next)
+  }
   public var canTerminate: Bool {
     CurtainInteraction.shouldTerminate(
       visible: mode != .hidden, explicit: stopping, powerOff: poweringOff)
@@ -204,6 +224,7 @@ public final class CurtainController {
       hintDeadline = nil
       lockExit = nil
       syncPower()
+      syncGuard()
     }
     if sample == .screenLocked { hold?.sawLockedSession = true }
   }
@@ -252,6 +273,7 @@ public final class CurtainController {
     lockExit = .requested
     hintDeadline = now() + 2
     syncPower()
+    syncGuard()
     if !screenLocker.lockScreen(), lockExit == .requested {
       requireManualLock()
     }
@@ -260,6 +282,7 @@ public final class CurtainController {
   private func requireManualLock() {
     hintDeadline = nil
     lockExit = .manual
+    syncGuard()
     display.showLockHint()
   }
 
@@ -274,6 +297,7 @@ public final class CurtainController {
     themeOverride = nil
     awakeOverride = nil
     syncPower()
+    syncGuard()
     if visible { display.hide(restoreFocus: restoreFocus) }
     deadline = nil
     reason = nil
@@ -383,6 +407,7 @@ public final class CurtainController {
         && (theme != .random || request.action == .begin)
       {
         syncPower()
+        syncGuard()
         return
       }
       if mode == .preview { powerDeadline = nil }
@@ -394,6 +419,7 @@ public final class CurtainController {
     try checkDesktop()
     guard mode != .hidden else { throw unavailable }
     syncPower()
+    syncGuard()
   }
 
   private func saveTheme(_ theme: Theme) throws {
@@ -464,7 +490,11 @@ public final class CurtainController {
       case .finish:
         if let id = request.id, commands.remove(id) != nil {
           if request.keep == true { manual = true }
-          if commands.isEmpty && !manual && canUpdateDisplay() { dismiss() }
+          if commands.isEmpty && !manual && canUpdateDisplay() {
+            dismiss()
+          } else {
+            syncGuard()
+          }
         }
       }
       return Reply(

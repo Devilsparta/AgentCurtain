@@ -3,7 +3,7 @@ import Darwin
 import Foundation
 
 /// Only the menu app can request a lock. The controller releases display power first.
-struct SystemScreenLocker: ScreenLockControlling {
+struct SystemScreenLocker: ScreenLockControlling, Sendable {
   private typealias RequestLock = @convention(c) () -> Int32
   // Keep the framework loaded for the lifetime of its function pointer.
   private static let request: RequestLock? = {

@@ -94,8 +94,13 @@ private final class CoverWindow: NSWindow {
   weak var surface: Surface?
   weak var artwork: Artwork?
   var requestExit: (() -> Void)?
+  var onResignKey: (() -> Void)?
   override var canBecomeKey: Bool { true }
   override func cancelOperation(_ sender: Any?) { requestExit?() }
+  override func resignKey() {
+    super.resignKey()
+    onResignKey?()
+  }
 
   private func response(_ event: NSEvent) -> KeyResponse {
     let modifiers = event.modifierFlags.intersection([
@@ -145,6 +150,7 @@ final class Displays: CurtainDisplaying {
   private var windows = [CoverWindow]()
   private var previousApp: NSRunningApplication?
   var requestExit: (() -> Void)?
+  var onPrimaryResignKey: (() -> Void)?
 
   private var speed = MotionSpeed.normal
   private var rate = FrameRate.auto
@@ -188,6 +194,7 @@ final class Displays: CurtainDisplaying {
         .canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle,
       ]
       window.requestExit = requestExit
+      window.onResignKey = index == 0 ? onPrimaryResignKey : nil
       let surface = Surface(layout: layout, mode: mode)
       surface.requestExit = requestExit
       let container = NSView(frame: surface.frame)
@@ -206,6 +213,7 @@ final class Displays: CurtainDisplaying {
     }
     guard replacements.allSatisfy({ $0.isVisible }) else {
       replacements.forEach {
+        $0.onResignKey = nil
         $0.artwork?.stop()
         $0.close()
       }
@@ -216,9 +224,16 @@ final class Displays: CurtainDisplaying {
     NSApp.activate()
     windows.first?.makeKeyAndOrderFront(nil)
     old.forEach {
+      $0.onResignKey = nil
       $0.artwork?.stop()
       $0.close()
     }
+  }
+
+  func focusPrimaryWindow() {
+    guard let primary = windows.first, primary.isVisible else { return }
+    NSApp.activate()
+    primary.makeKeyAndOrderFront(nil)
   }
 
   func freezeForLock() {
@@ -235,6 +250,7 @@ final class Displays: CurtainDisplaying {
 
   func hide(restoreFocus: Bool) {
     windows.forEach {
+      $0.onResignKey = nil
       $0.artwork?.stop()
       $0.close()
     }

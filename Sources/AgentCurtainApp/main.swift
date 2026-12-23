@@ -2,16 +2,23 @@ import AgentCurtainCore
 import AppKit
 
 final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
+  private static let fullCurtainPresentationOptions: NSApplication.PresentationOptions = [
+    .hideDock, .hideMenuBar, .disableProcessSwitching, .disableForceQuit,
+  ]
   private let displays = Displays()
   private let registry = CarbonShortcuts()
+  private let screenLocker = SystemScreenLocker()
   private lazy var shortcuts = HotkeyManager(store: FileConfig(), registry: registry)
   private lazy var curtain = CurtainController(
     display: displays, session: LiveSessionDetector(), hotkeys: shortcuts,
     power: PairedAssertions(driver: DisplayPower()),
-    screenLocker: SystemScreenLocker(), readPower: PowerReading.current)
+    screenLocker: screenLocker, readPower: PowerReading.current)
+  private lazy var watchdog = MainThreadWatchdog(
+    onLock: { [screenLocker] in _ = screenLocker.lockScreen() })
   private lazy var item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   private var server: DaemonServer?
   private var timer: Timer?
+  private var reclaimScheduled = false
   private var chinese: Bool { Locale.preferredLanguages.first?.hasPrefix("zh") == true }
   private func tr(_ en: String, _ zh: String) -> String { chinese ? zh : en }
 
@@ -37,9 +44,19 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       NSApp.terminate(nil)
       return
     }
+    curtain.onGuardChange = { [weak self] state in
+      self?.applyGuard(state)
+    }
     displays.requestExit = { [weak self] in
       self?.curtain.requestOSLockAndDismiss()
       self?.update()
+    }
+    displays.onPrimaryResignKey = { [weak self] in
+      let frontmost = NSWorkspace.shared.frontmostApplication
+      self?.scheduleFocusReclaim(
+        activatedBundleID: frontmost?.bundleIdentifier,
+        isOwnProcess: frontmost?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
+        hasKeyWindow: false)
     }
     registry.toggle = { [weak self] in self?.toggle() }
     DistributedNotificationCenter.default().addObserver(
@@ -51,6 +68,9 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       name: Notification.Name(SessionEvent.screenUnlocked.rawValue), object: nil,
       suspensionBehavior: .deliverImmediately)
     let center = NSWorkspace.shared.notificationCenter
+    center.addObserver(
+      self, selector: #selector(applicationActivated(_:)),
+      name: NSWorkspace.didActivateApplicationNotification, object: nil)
     center.addObserver(
       self, selector: #selector(active(_:)), name: NSWorkspace.sessionDidBecomeActiveNotification,
       object: nil)
@@ -77,11 +97,74 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     update()
   }
 
+  private func applyGuard(_ state: CurtainGuardState) {
+    let options: NSApplication.PresentationOptions =
+      state.presentationLock == .fullCurtain ? Self.fullCurtainPresentationOptions : []
+    if NSApp.presentationOptions != options {
+      NSApp.presentationOptions = options
+    }
+    if state.watchdogActive {
+      watchdog.start()
+    } else {
+      watchdog.stop()
+    }
+  }
+
+  private func scheduleFocusReclaim(
+    activatedBundleID: String?, isOwnProcess: Bool, hasKeyWindow: Bool = true
+  ) {
+    let session = LiveSessionDetector().current()
+    if session != .unlocked {
+      curtain.tick()
+      update()
+      return
+    }
+    guard
+      FocusGuard.shouldReclaimFocus(
+        guardState: curtain.guardState,
+        session: session,
+        activatedBundleID: activatedBundleID,
+        isOwnProcess: isOwnProcess,
+        hasKeyWindow: hasKeyWindow)
+    else { return }
+    guard !reclaimScheduled else { return }
+    reclaimScheduled = true
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      self.reclaimScheduled = false
+      let currentSession = LiveSessionDetector().current()
+      if currentSession != .unlocked {
+        self.curtain.tick()
+        self.update()
+        return
+      }
+      let frontmost = NSWorkspace.shared.frontmostApplication
+      guard
+        FocusGuard.shouldReclaimFocus(
+          guardState: self.curtain.guardState,
+          session: currentSession,
+          activatedBundleID: frontmost?.bundleIdentifier,
+          isOwnProcess: frontmost?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
+          hasKeyWindow: NSApp.keyWindow != nil)
+      else { return }
+      self.applyGuard(self.curtain.guardState)
+      self.displays.focusPrimaryWindow()
+    }
+  }
+
+  @objc private func applicationActivated(_ note: Notification) {
+    let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+    scheduleFocusReclaim(
+      activatedBundleID: app?.bundleIdentifier,
+      isOwnProcess: app?.processIdentifier == ProcessInfo.processInfo.processIdentifier)
+  }
+
   private func update() {
     let visible = curtain.mode != .hidden
     let symbol = visible ? "rectangle.inset.filled" : "rectangle.on.rectangle"
     item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "AgentCurtain")
     item.button?.toolTip = "AgentCurtain"
+    applyGuard(curtain.guardState)
     scheduleTick()
   }
 
@@ -321,7 +404,9 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       [
         tr("Session", "会话") + "  " + LiveSessionDetector().current().rawValue,
         tr("Shortcut", "快捷键") + "  " + keys,
-        tr("Visual privacy only. Control-Command-Q locks macOS.", "遮罩仅用于防窥。按 ⌃⌘Q 可锁定 macOS。"),
+        tr(
+          "Full curtain blocks snooping, stray input, ⌘Tab and ⌥⌘Esc, and locks macOS on exit. Session stays unlocked for AX/CDP agents; press ⌃⌘Q anytime to lock macOS directly.",
+          "全封锁幕布可防窥、拦截键鼠与 ⌘Tab/⌥⌘Esc 绕过，退出时先触发系统锁屏。为保障 AX/CDP 智能体运行，底层会话保持未锁定；随时可按 ⌃⌘Q 直接系统锁屏。"),
       ].joined(separator: "\n"))
   }
   private func alert(_ text: String) {
@@ -341,7 +426,11 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     NotificationCenter.default.removeObserver(self)
     DistributedNotificationCenter.default().removeObserver(self)
     NSWorkspace.shared.notificationCenter.removeObserver(self)
+    watchdog.stop()
     _ = curtain.handle(Request(.stop))
+    if !NSApp.presentationOptions.isEmpty {
+      NSApp.presentationOptions = []
+    }
     server = nil
     timer?.invalidate()
   }

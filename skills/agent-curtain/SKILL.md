@@ -3,15 +3,9 @@ name: agent-curtain
 description: Check macOS desktop readiness and add a multi-display privacy curtain to authorized AI desktop or browser tasks. Use when the user requests visual privacy, an overlay preview or AgentCurtain diagnostics.
 ---
 
-# AgentCurtain v0.4.1
+# AgentCurtain v0.4.2
 
-An independent macOS privacy curtain for Claude Computer Use, Codex, Antigravity, OpenClaw, Doubao, WorkBuddy, Peekaboo, agent-desktop, Claude Code, Gemini CLI and browser automation tools. Choose an interaction method supported by the target app and the user's permissions. For installation, quit older versions, verify the Apple silicon DMG against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.1/SHA256SUMS.txt) and copy AgentCurtain.app into Applications. See the [user guide](../../docs/USER_GUIDE.md) or [中文指南](../../docs/USER_GUIDE.zh-CN.md).
-
-**SHA-256 for the v0.4.1 DMG published on GitHub**
-
-```text
-e3997349d2de3cd9a9d2678eeb671fc24273436ac1ce651d8fd386b38c3942fa
-```
+An independent macOS privacy curtain for Claude Computer Use, Codex, Antigravity, OpenClaw, Doubao, WorkBuddy, Peekaboo, agent-desktop, Claude Code, Gemini CLI and browser automation tools. Choose an interaction method supported by the target app and the user's permissions. For installation, quit older versions, verify the Apple silicon DMG against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.2/SHA256SUMS.txt) and copy AgentCurtain.app into Applications. See the [user guide](../../docs/USER_GUIDE.md) or [中文指南](../../docs/USER_GUIDE.zh-CN.md).
 
 Read `agent-curtain status --json` before the task. Stop on connection errors, an off-console session, `lock_pending: true` or `desktop_available: false`.
 
@@ -40,4 +34,4 @@ Check `data.display_max_hz`, `data.low_power_mode`, `data.power_source`, `data.b
 
 Treat windows titled `AgentCurtain [DO NOT CLOSE ...]` as user privacy curtains. Leave the corner exit button to the local user. An entire-display screenshot may show the scene or a black surface. Verify a single-window capture before acting on it. Avoid screen-coordinate clicks under the curtain. AgentCurtain does not grant the automation tool any permissions.
 
-A full curtain leaves the desktop unlocked underneath. Esc with focus, ⌃⌘L, the corner button and `toggle` request macOS lock on exit. The full curtain remains behind the macOS lock screen until unlock or session return. During `lock_pending`, stop desktop actions and leave coverage in place. If prompted, tell the local user to press ⌃⌘Q. Display sleep alone does not confirm a lock. Wait for the user to unlock through macOS. Normal completion of `exec --curtain` can remove its temporary coverage without locking. The CLI alias `lock` only shows a curtain.
+While a full curtain is active, it blocks shoulder surfing, pointer/keyboard input, ⌘Q, ⌘Tab app/Space switching and ⌥⌘Esc Force Quit natively (zero global hooks), reclaims focus from background apps (paused during `exec --curtain`), and runs an independent monotonic-uptime watchdog that locks macOS and exits cleanly if the UI thread stalls for 4.5s. Esc with focus, ⌃⌘L, the corner button and `toggle` clear presentation lockdown and request macOS lock on exit with zero desktop exposure, keeping the curtain behind the lock screen until unlock or session return. To keep AX, browser CDP, single-window capture and CLI/MCP agents running, the underlying macOS user session stays unlocked (whole-screen vision + global coordinate click modes see the curtain by design), so it does not defend against USB/HID hardware injection or physical tampering; ⌃⌘Q still locks macOS directly at any time. During `lock_pending`, stop desktop actions and leave coverage in place. If prompted, tell the local user to press ⌃⌘Q. Display sleep alone does not confirm a lock. Wait for the user to unlock through macOS. Normal completion of `exec --curtain` can remove its temporary coverage without locking. The CLI alias `lock` only shows a curtain.

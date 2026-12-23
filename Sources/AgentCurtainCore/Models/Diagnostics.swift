@@ -39,7 +39,7 @@ public struct StatusReport: Encodable {
   public let keep_awake_remaining_minutes: Int?
   public let keep_awake_reason: AwakeReason
   public let unattended_advice =
-    "Use AC power for long tasks. Idle prevention cannot guarantee connectivity or override lid sleep or policy. Lock an unattended Mac with Control-Command-Q."
+    "Use AC power for long tasks. Idle prevention cannot guarantee connectivity or override lid sleep or policy. Press Control-Command-Q anytime to lock macOS directly."
   public let keep_awake_while_active: Bool
   public let keep_awake_active: Bool
   public let mode: CurtainMode
@@ -49,7 +49,7 @@ public struct StatusReport: Encodable {
   public let hotkey: HotkeyStatus
   public let lock_pending: Bool
   public let security =
-    "User-space visual curtain. Local exit from a full curtain requests macOS lock and keeps coverage until unlock or session return. Preview, off and stop can reveal the desktop. Control-Command-Q locks macOS directly."
+    "Full curtain blocks shoulder surfing, pointer input, plain keyboard input, Cmd+Q, Cmd+Tab, Opt+Cmd+Esc and focus theft, and requests macOS lock on local exit with zero desktop exposure. The macOS session stays unlocked so AX, CDP, single-window capture and CLI/MCP agents can run (whole-screen vision + global click agents see the curtain by design), so it does not defend against USB/HID hardware injection or physical tampering. Preview, off and stop can reveal the desktop. Control-Command-Q locks macOS directly."
   public let connection_error: String?
   public init(
     session: SessionDetecting, permissions: PermissionChecking, store: ConfigStore,
