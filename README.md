@@ -4,6 +4,8 @@
 
 AgentCurtain is an independent, open-source privacy curtain for macOS AI computer-use agents. Press **⌃⌘L** to cover your displays while tools work through Accessibility or browser APIs. Choose from six native Metal scenes, up to 120 fps, timed sleep prevention, native `⌘Tab` / `⌥⌘Esc` lockdown, focus protection and Lock-on-Exit.
 
+https://github.com/user-attachments/assets/9a07ac83-cae5-44e8-a87f-ff73c0c93d20
+
 > **Honest security boundary (v0.4.2).** While the full curtain is active, it blocks shoulder surfing, stray clicks/drags, plain keyboard input, **⌘Q**, **⌘Tab** app/Space switching, **⌥⌘Esc** Force Quit bypasses and background focus theft—and local exit (**Esc**, **⌃⌘L**, or the corner button) triggers native macOS lock first with zero desktop flash. To keep Accessibility (AX), browser CDP, single-window capture and CLI/MCP agents running, the underlying macOS user session stays unlocked (whole-screen screenshot + global coordinate click modes see the curtain by design), so it does not defend against USB/HID hardware injection or physical tampering. **⌃⌘Q** triggers native macOS lock directly at any time. AgentCurtain never asks for credentials, changes authentication settings or installs a global keyboard hook.
 
 **New here?** Follow the [installation guide](docs/USER_GUIDE.md#install), then choose **Preview for 4 seconds** in the menu bar. The preview returns you directly to your desktop.
