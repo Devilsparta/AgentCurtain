@@ -11,7 +11,7 @@ AgentCurtain is an independent open-source privacy curtain for all macOS AI comp
 1. [What does the curtain do?](#why)
 2. [Step 1 · Download and install](#install) ([trouble opening the app](#first-open) · [optional terminal setup](#cli))
 3. [Step 2 · Explore six scenes in 30 seconds](#gallery)
-4. [Step 3 · Everyday shortcuts](#keys) · [Speed, 120 fps and power](#controls)
+4. [Step 3 · Everyday shortcuts](#keys) · [Speed, 120 fps and power](#controls) · [Alerts and lid](#alerts)
 5. [Step 4 · Work with desktop AI agents](#agents)
 6. [Tips and preferences](#tips)
 7. [FAQ, privacy limits, updates and removal](#faq)
@@ -24,7 +24,7 @@ Imagine your assistant is sorting files in Finder while you're taking a call at 
 
 Press **⌃⌘L** to put a scene on every display. People passing by see the scene. An accidental click on the scenery stays there. Your Mac stays unlocked, so tools like [agent-desktop](https://github.com/vercel-labs/agent-desktop) can often keep working by addressing buttons and lists inside Finder directly.
 
-> **Full curtain lockdown & Lock-on-Exit in v0.4.2.** While the full curtain is active, it blocks shoulder surfing, stray clicks/drags, plain keyboard input, **⌘Q**, **⌘Tab** app/Space switching, **⌥⌘Esc** Force Quit bypasses and background focus theft (with zero global keyboard hooks or extra permissions). Press **Esc**, **⌃⌘L** again, or click the lower-right button to exit: AgentCurtain immediately clears presentation lockdown and triggers native macOS lock first with zero desktop flash, then freezes rendering after two seconds (or immediately on sleep) and clears on Touch ID / password unlock.
+> **Full curtain lockdown & Lock-on-Exit in v0.5.0.** While the full curtain is active, it blocks shoulder surfing, stray clicks/drags, plain keyboard input, **⌘Q**, **⌘Tab** app/Space switching, **⌥⌘Esc** Force Quit bypasses and background focus theft (with zero global keyboard hooks or extra permissions). Press **Esc**, **⌃⌘L** again, or click the lower-right button to exit: AgentCurtain immediately clears presentation lockdown and triggers native macOS lock first with zero desktop flash, then freezes rendering after two seconds (or immediately on sleep) and clears on Touch ID / password unlock.
 
 **Honest comparison with native macOS lock:** To keep Accessibility (AX), browser CDP, single-window capture and CLI/MCP agents working in the background, the underlying macOS user session stays unlocked (note: whole-screen screenshot + global coordinate click modes see the curtain itself by design). Therefore it does not defend against USB/HID hardware injection or physical tampering. You can still press **⌃⌘Q** anytime to trigger native macOS lock directly.
 
@@ -45,22 +45,22 @@ Open **AgentCurtain** from Applications and [try a preview](#gallery). Homebrew 
 **Manual installation (DMG)**
 
 1. Choose **Apple menu → About This Mac**. Look for an Apple M-series chip and **macOS 14 or later**. This download is for Apple silicon only.
-2. Open the [latest GitHub release](https://github.com/Devilsparta/AgentCurtain/releases/latest). Expand **Assets** and choose the file ending in **`-macos-arm64.dmg`**. For [v0.4.2](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.2), that's `AgentCurtain-v0.4.2-macos-arm64.dmg`. Skip the Source code links.
+2. Open the [latest GitHub release](https://github.com/Devilsparta/AgentCurtain/releases/latest). Expand **Assets** and choose the file ending in **`-macos-arm64.dmg`**. For [v0.5.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.5.0), that's `AgentCurtain-0.5.0-macos-arm64.dmg`. Skip the Source code links.
 3. [Check your download](#verify), then double-click the DMG in Downloads. Drag **AgentCurtain.app** to **Applications** in the Finder sidebar. Wait for the copy to finish, then eject the disk image.
 4. Open Applications and double-click **AgentCurtain**. Look at the top right of your screen. The app lives in the menu bar and has no regular window. Hover over the two overlapping rectangles to see the name “AgentCurtain,” then [try a preview](#gallery).
 
 <a name="verify"></a>
 
 <details>
-<summary><strong>How do I check the download?</strong> See an example for v0.4.2</summary>
+<summary><strong>How do I check the download?</strong> See an example for v0.5.0</summary>
 
 Download `SHA256SUMS.txt` from the same release and open it in TextEdit. Press **⌘Space**, search for Terminal and open it. Paste the line below and press Return. This assumes you saved the DMG in Downloads. Adjust the filename for other versions.
 
 ```bash
-shasum -a 256 ~/Downloads/AgentCurtain-v0.4.2-macos-arm64.dmg
+shasum -a 256 ~/Downloads/AgentCurtain-0.5.0-macos-arm64.dmg
 ```
 
-Compare the first 64 characters of the result with the line for the **same DMG** in the text file. Use the [official v0.4.2 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.2/SHA256SUMS.txt). Stop if they differ. A match confirms you have the file listed in the release. You still need to trust the source.
+Compare the first 64 characters of the result with the line for the **same DMG** in the text file. Use the [official v0.5.0 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.5.0/SHA256SUMS.txt). Stop if they differ. A match confirms you have the file listed in the release. You still need to trust the source.
 
 </details>
 
@@ -68,7 +68,7 @@ Compare the first 64 characters of the result with the line for the **same DMG**
 
 ### What if macOS can't verify the developer or says the app is damaged?
 
-The v0.4.2 community build uses an ad hoc signature and hasn't been notarized by Apple. Browsers usually mark downloaded files for a safety check when you first open them. Read the exact alert before you proceed.
+The v0.5.0 community build uses a Developer ID signature and hasn't been notarized by Apple. Browsers usually mark downloaded files for a safety check when you first open them. Read the exact alert before you proceed.
 
 - **Developer can't be verified.** If you trust the source and the checksum matches, try opening the app once. Then go to **System Settings → Privacy & Security**, scroll to the blocked app, click **Open Anyway** and follow the prompts. See [Apple's safety guidance](https://support.apple.com/en-us/102445).
 - **Damaged, will damage your computer, or malware detected.** Stop. The file could be corrupt or modified. Discard the download and the copy in Applications, then download and check a fresh copy from the official release. If the warning persists, report the message to the project. Leave the app closed.
@@ -168,7 +168,7 @@ Open the menu bar icon **before raising the curtain**. Your choices are saved. T
 
 **Running on battery?** Leave **Low battery guard** checked. At or below 20% on battery, both requests pause. Choose 10%, 20% or 30% under **Battery threshold**. Plugging in restores protection if the timer hasn't expired. The timer keeps counting on battery. The menu shows the power source, charge when available, the reason protection stopped and any time left. Choose **Open Lock Screen Settings…** to review your Mac's own policy. This item, Diagnostics and Quit are hidden during full coverage.
 
-The app releases its temporary requests on dismissal, lock request, sleep, switching sessions or quitting. It makes no permanent changes to your Mac's power settings. For a long job use AC power. Keeping the Mac awake won't prevent lid sleep, override security rules or guarantee a network connection.
+The app releases its temporary requests on dismissal, lock request, sleep, switching sessions or quitting. It makes no permanent changes to your Mac's power settings. For a long job use AC power. Idle assertions alone won't prevent lid sleep, override security rules or guarantee a network connection.
 
 <details>
 <summary>Optional terminal controls and status fields</summary>
@@ -189,6 +189,41 @@ Omit the value to read a setting. Use `speed` with `still`, `slow`, `normal` (de
 Read `data` in status or `data.status` in doctor. `display_max_hz` is the screen limit. `motion_speed` and `frame_rate` are saved preferences. Look at `power_source`, `battery_percent` if available and `low_power_mode`. `keep_awake_active` tells you whether the app holds both requests. `keep_awake_remaining_minutes` shows time left. `keep_awake_reason` can show `low_battery` or `expired` even with the curtain still visible.
 
 </details>
+
+<a name="alerts"></a>
+
+### How can I tell when a run needs me?
+
+**Prompt Alerts (HUD)** starts with a frosted pill at the top right. It shows a count and the oldest wait. **There are no approval buttons.** Press Esc or ⌃⌘L, wait for macOS to lock and unlock to inspect the original request. Preview exits directly. Off hides the overlay while status retains counts and kinds. Detailed shows the source and up to 140 characters on the curtain and to same-account CLI clients. Common token and password patterns are masked. Names and other sensitive text may remain.
+
+Every two seconds the app compares windows with the activation baseline. It looks for new or elevated security, permission, Gatekeeper and update prompts. With existing Accessibility trust it also checks dialogs, sheets and paired approval and rejection buttons in a common group. Existing dialogs and stable approval cards need four seconds. The scan budgets 25 ms per app, 240 elements per window and seven levels. Custom controls may be inaccessible. False positives and missed prompts are possible. Scans stop during lock and headless rendering suspension. Detection requests no new permission.
+
+### Keeping a job running with the lid closed
+
+1. Start with Off. Put the app in `/Applications/AgentCurtain.app`. Choose a non-Off preset under **Closed-Lid Protection** or select **Install Closed-Lid Helper**. macOS asks for administrator authorization at installation or helper update. The shortcut never asks. Reinstall the helper after a change of app signature.
+2. Select While Curtain Active or 1, 2 or 4 hours. Each full activation gets a fresh lease, including the shortcut, menu, `on`, activation via `toggle` and `exec --curtain`. Preview skips it. Idle assertions and closed-lid protection have independent settings.
+3. Verify `closed_lid_lease_active` before closing the lid. With no active external display the opaque curtain stays in place and continuous rendering pauses. Opening the lid or connecting a display restores playback. The `power guard` threshold defaults to 20% on battery. Zero disables it. Expiry or low battery ends the lease, leaving the curtain up. macOS can then sleep. Keep the Mac ventilated and check that it sleeps before putting it in a bag.
+4. The helper temporarily changes a system-wide setting with `pmset -a disablesleep 1`. It leaves a pre-existing override alone. It yields when someone disables sleep protection or rewrites the enabled flag without any other settings changing. Other power edits are preserved. Detection depends on observable file writes.
+5. Dismissal, lock, Off and socket disconnection restore only an owned setting using `pmset -a disablesleep 0`. A crash closes the socket. On restart the helper recovers an outstanding owned lease before accepting connections. Choose **Uninstall Closed-Lid Helper** for removal. Manual commands are displayed or copied only. You must undo manual changes yourself.
+
+```text
+agent-curtain prompt-hud
+agent-curtain prompt-hud mode redacted|detailed|off
+agent-curtain prompt-hud style pill|mono|ambient|a|b|c
+agent-curtain prompt-hud position top-right|top-center|top-left|bottom-left
+agent-curtain power lid
+agent-curtain power lid off|curtain|always|1h|2h|4h
+agent-curtain power lid install-helper
+agent-curtain power lid uninstall-helper
+agent-curtain power lid manual-commands
+```
+
+Styles `a/b/c` map to the three named styles in order. `always` means `curtain`. Menu and CLI share preferences. Inspect these fields under `data` in `status --json`.
+
+- `prompt_hud_mode`, `prompt_hud_style`, `prompt_hud_position`
+- `blocking_prompt_detected`, `blocking_prompt_count`, `blocking_prompt_oldest_seconds`, `blocking_prompts`
+- `closed_lid_mode`, `closed_lid_helper_installed`, `closed_lid_lease_active`, `closed_lid_owned_by_us`, `closed_lid_remaining_minutes`, `closed_lid_reason`
+- `clamshell_closed`, `clamshell_gpu_paused`
 
 <a name="agents"></a>
 
@@ -300,8 +335,8 @@ Return to the desktop and choose **Quit AgentCurtain** in the menu bar. Follow t
 
 ### 6. How do I uninstall everything?
 
-1. Quit from the menu bar and move `AgentCurtain.app` from Applications to the Trash.
-2. In Finder, press **⇧⌘G** and go to `~/.config`. Remove the `agent-curtain` settings folder. Go to your home folder (`~`) and remove the `.agent-curtain` runtime folder if present. Press **⇧⌘.** to show hidden items.
+1. If installed, remove the helper through **Closed-Lid Protection** first. Quit from the menu bar and move `AgentCurtain.app` from Applications to the Trash.
+2. In Finder, press **⇧⌘G** and go to `~/.config`. Remove the `agent-curtain` settings folder. To clear the new preferences, run `defaults delete dev.agentcurtain.app` after quitting. Go to your home folder (`~`) and remove the `.agent-curtain` runtime folder if present. Press **⇧⌘.** to show hidden items.
 3. If you followed [terminal setup](#cli), remove only the links you created at `~/.local/bin/agent-curtain` and `~/.local/bin/curtain` and the PATH line you added to `~/.zshrc`. Remove any optional skill separately in your AI tool. There are no system login plugins to uninstall.
 
 [⬆️ Back to contents](#contents) · [⬅️ Back to README](../README.md) · [简体中文](USER_GUIDE.zh-CN.md)

@@ -55,10 +55,10 @@ private struct Connection {
       }
     }
   }
-  func readLine() throws -> Data {
+  func readLine(limit: Int = 8192) throws -> Data {
     var bytes = [UInt8](repeating: 0, count: 1024)
     var data = Data()
-    while data.count < 8192 {
+    while data.count < limit {
       try wait(POLLIN)
       let n = recv(fd, &bytes, bytes.count, 0)
       guard n > 0 else { throw ipcError }
@@ -90,7 +90,7 @@ public struct DaemonClient {
     }
     guard sameUser(fd) else { throw ipcError }
     try connection.writeLine(encode(request))
-    let reply = try decode(Reply.self, connection.readLine())
+    let reply = try decode(Reply.self, connection.readLine(limit: 4 * 1024 * 1024))
     if let error = reply.error { throw error }
     return reply
   }

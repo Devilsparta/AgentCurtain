@@ -66,6 +66,8 @@ func present(_ request: Request) throws -> Reply {
 do {
   let args = try Arguments(raw)
   switch args.command {
+  case "--version":
+    if args.json { try printResult(["version": version], args: args) } else { print(version) }
   case "help", "--help":
     if args.json {
       try printResult(["usage": Arguments.usage], args: args)
@@ -74,8 +76,25 @@ do {
     }
   case "status": try printResult(readStatus(), args: args)
   case "doctor": try printResult(Doctor(readStatus(), installed: findApp() != nil), args: args)
-  case "speed", "fps", "power", "power guard":
-    if let change = args.change {
+  case "speed", "fps", "power", "power guard", "prompt-hud", "power lid":
+    if let action = args.lidAction {
+      if action == .manual {
+        if args.json {
+          try printResult(["commands": LidAction.commands], args: args)
+        } else {
+          print(LidAction.commands)
+        }
+      } else {
+        let status = readStatus()
+        guard status.desktop_available, !status.curtain_visible, status.connection_error == nil
+        else {
+          throw CurtainError(
+            "desktop_required", "Install or remove the helper on an uncovered desktop.")
+        }
+        try LidInstallation.authorize(action)
+        try printResult(readStatus(), args: args)
+      }
+    } else if let change = args.change {
       do {
         let reply = try client.call(Request(.configure, change: change))
         try printResult(diagnostics(reply), args: args)

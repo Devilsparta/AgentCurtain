@@ -1,9 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=${1:?Pass a version such as 0.4.2}
+version=${1:?Pass a version such as 0.5.0}
 [[ "$version" == "$(plutil -extract CFBundleShortVersionString raw dist/AgentCurtain.app/Contents/Info.plist)" ]] || { echo "Version mismatch" >&2; exit 1; }
-name="AgentCurtain-v$version-macos-arm64"
+name="AgentCurtain-$version-macos-arm64"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 target="$stage/$name"
@@ -15,7 +15,7 @@ cp LICENSE README.md README.zh-CN.md "$target/"
 cp -R skills "$target/"
 cp docs/USER_GUIDE*.md "$target/docs/"
 cp docs/assets/*.jpg "$target/docs/assets/"
-for item in "$target/bin/agent-curtain" "$target/AgentCurtain.app/Contents/MacOS/agent-curtain" "$target/AgentCurtain.app"; do
+for item in "$target/AgentCurtain.app/Contents/Helpers/agent-curtain-clamshell-helper" "$target/bin/agent-curtain" "$target/AgentCurtain.app/Contents/MacOS/agent-curtain" "$target/AgentCurtain.app"; do
   codesign --verify --deep --strict "$item"
 done
 out="$PWD/dist/release"

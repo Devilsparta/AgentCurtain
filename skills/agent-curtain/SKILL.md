@@ -3,9 +3,9 @@ name: agent-curtain
 description: Check macOS desktop readiness and add a multi-display privacy curtain to authorized AI desktop or browser tasks. Use when the user requests visual privacy, an overlay preview or AgentCurtain diagnostics.
 ---
 
-# AgentCurtain v0.4.2
+# AgentCurtain v0.5.0
 
-An independent macOS privacy curtain for Claude Computer Use, Codex, Antigravity, OpenClaw, Doubao, WorkBuddy, Peekaboo, agent-desktop, Claude Code, Gemini CLI and browser automation tools. Choose an interaction method supported by the target app and the user's permissions. For installation, quit older versions, verify the Apple silicon DMG against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.2/SHA256SUMS.txt) and copy AgentCurtain.app into Applications. See the [user guide](../../docs/USER_GUIDE.md) or [中文指南](../../docs/USER_GUIDE.zh-CN.md).
+An independent macOS privacy curtain for Claude Computer Use, Codex, Antigravity, OpenClaw, Doubao, WorkBuddy, Peekaboo, agent-desktop, Claude Code, Gemini CLI and browser automation tools. Choose an interaction method supported by the target app and the user's permissions. For installation, quit older versions, verify the Apple silicon DMG against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.5.0/SHA256SUMS.txt) and copy AgentCurtain.app into Applications. See the [user guide](../../docs/USER_GUIDE.md) or [中文指南](../../docs/USER_GUIDE.zh-CN.md).
 
 Read `agent-curtain status --json` before the task. Stop on connection errors, an off-console session, `lock_pending: true` or `desktop_available: false`.
 
@@ -31,6 +31,12 @@ Use the menu bar's Motion speed, Frame rate and Power & keep awake controls or t
 - `agent-curtain power guard [0|10|20|30]` sets the battery threshold. Zero disables it. At or below the default 20% on battery, the app releases both display and system idle sleep requests. Connecting power can resume them within the original time limit. Expiry leaves coverage up. Exiting or requesting a lock releases both requests. Respect manual locks, lid sleep and security policies.
 
 Check `data.display_max_hz`, `data.low_power_mode`, `data.power_source`, `data.battery_percent` if available and `data.keep_awake_active`. Inspect `data.keep_awake_remaining_minutes` and `data.keep_awake_reason` for `expired` or `low_battery`. Never assume an uninterrupted connection. Do not override the user's battery guard to continue a job.
+
+## Blocking prompts and closed-lid sessions
+
+Use `agent-curtain prompt-hud --json` or `agent-curtain power lid --json` for read-only checks. If `blocking_prompt_detected` is true, pause the affected action and tell the user the count and oldest wait. Never approve, reject or dismiss a prompt for them. On a full curtain they can press Esc or ⌃⌘L and unlock to review. Detection is best effort. Never infer approval from an empty result. Keep `redacted` by default. Only `detailed` exposes app and summary, which can still be sensitive. `off` hides the HUD while detection continues.
+
+Leave `closed_lid_mode` off unless requested. The optional helper requires a local administrator for install, upgrade and removal. Never run manual power commands or authorize the helper on the user's behalf. Full curtains can request `curtain`, `1h`, `2h` or `4h` per session. Preview does not. Check `closed_lid_helper_installed`, `closed_lid_lease_active`, `closed_lid_owned_by_us`, `closed_lid_remaining_minutes` and `closed_lid_reason`. Respect `expired`, `low_battery`, `external_disabled` and `external_reasserted`. Do not restart a lease automatically. A closed lid without an external display pauses rendering and prompt scans. The visual curtain can outlast the lease.
 
 Treat windows titled `AgentCurtain [DO NOT CLOSE ...]` as user privacy curtains. Leave the corner exit button to the local user. An entire-display screenshot may show the scene or a black surface. Verify a single-window capture before acting on it. Avoid screen-coordinate clicks under the curtain. AgentCurtain does not grant the automation tool any permissions.
 

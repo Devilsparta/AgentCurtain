@@ -10,6 +10,13 @@ final class Artwork: NSView {
   private var renderer: SCNView?
   private var plan: Presentation
   private var frozen = false
+  private var lidPaused = false
+
+  func pauseForLid(_ paused: Bool) {
+    guard paused != lidPaused else { return }
+    lidPaused = paused
+    apply(plan)
+  }
 
   init(frame: NSRect, theme: Theme, plan: Presentation) {
     self.plan = plan
@@ -58,6 +65,14 @@ final class Artwork: NSView {
     guard !frozen else { return }
     self.plan = plan
     guard let view = renderer, let art = diorama else { return }
+    if lidPaused {
+      view.rendersContinuously = false
+      view.isPlaying = false
+      view.delegate = nil
+      view.scene?.isPaused = true
+      return
+    }
+    view.scene?.isPaused = false
     art.setSpeed(plan.speedMultiplier)
     view.preferredFramesPerSecond = plan.framesPerSecond
     view.delegate = plan.animated ? art : nil

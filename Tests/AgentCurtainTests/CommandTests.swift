@@ -136,7 +136,7 @@ struct CommandTests {
     for (bytes, ok) in [(good, true), (bad, false)] {
       let obj = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
       #expect(obj["ok"] as? Bool == ok)
-      #expect(obj["version"] as? String == "0.4.2")
+      #expect(obj["version"] as? String == "0.5.0")
       #expect(obj["command"] as? String == "status")
       #expect((obj["error"] == nil) == ok)
       #expect((obj["data"] != nil) == ok)

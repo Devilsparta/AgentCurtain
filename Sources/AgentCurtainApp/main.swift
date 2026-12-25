@@ -6,6 +6,12 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     .hideDock, .hideMenuBar, .disableProcessSwitching, .disableForceQuit,
   ]
   private let displays = Displays()
+  private let monitor = PromptMonitor()
+  private let lidClient = LidClient()
+  private var prompts = [BlockingPrompt]()
+  private var gpuPaused = false
+  private var closed = false
+  private var authorizing = false
   private let registry = CarbonShortcuts()
   private let screenLocker = SystemScreenLocker()
   private lazy var shortcuts = HotkeyManager(store: FileConfig(), registry: registry)
@@ -28,8 +34,12 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         handler: { [weak self] request in
           DispatchQueue.main.sync {
             guard let self else { return Reply(error: unavailable) }
-            let reply = self.curtain.handle(request)
+            var reply = self.curtain.handle(request)
             self.update()
+            reply.prompts = self.prompts
+            reply.lid = self.lidClient.status
+            reply.clamshell = self.closed
+            reply.gpuPaused = self.gpuPaused
             return reply
           }
         },
@@ -159,7 +169,32 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       isOwnProcess: app?.processIdentifier == ProcessInfo.processInfo.processIdentifier)
   }
 
+  private func synchronizeSession() {
+    let visible = curtain.mode != .hidden
+    let settings = curtain.preference
+    let suspended = curtain.suspending || (visible && LiveSessionDetector().current() != .unlocked)
+    closed = Lid.property("AppleClamshellState") ?? false
+    let external =
+      visible && closed
+      && NSScreen.screens.contains { screen in
+        guard
+          let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
+            as? CGDirectDisplayID
+        else { return false }
+        return CGDisplayIsActive(id) != 0 && CGDisplayIsBuiltin(id) == 0
+      }
+    gpuPaused = visible && Lid.pause(closed: closed, external: external)
+    lidClient.sync(
+      mode: suspended ? .off : curtain.lidMode, guardPercent: settings.low_battery_guard_percent)
+    prompts = monitor.update(
+      visible: visible, suspended: suspended || gpuPaused, mode: settings.prompt_hud_mode)
+    displays.updateSurface(
+      paused: gpuPaused, hud: PromptHUD(prompts, settings: settings),
+      preview: curtain.mode == .preview)
+  }
+
   private func update() {
+    synchronizeSession()
     let visible = curtain.mode != .hidden
     let symbol = visible ? "rectangle.inset.filled" : "rectangle.on.rectangle"
     item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "AgentCurtain")
@@ -182,7 +217,12 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       guard let self else { return }
       self.timer = nil
       self.curtain.tick()
-      if self.curtain.mode == .hidden { self.update() } else { self.scheduleTick() }
+      if self.curtain.mode == .hidden {
+        self.update()
+      } else {
+        self.synchronizeSession()
+        self.scheduleTick()
+      }
     }
     RunLoop.main.add(tick, forMode: .common)
     timer = tick
@@ -257,6 +297,54 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     func info(_ child: NSMenu, _ label: String) {
       child.addItem(NSMenuItem(title: label, action: nil, keyEquivalent: ""))
+    }
+    let hud = submenu(tr("Prompt Alerts (HUD)", "阻塞弹窗提醒 (HUD)"), in: menu)
+    for (mode, title) in [
+      (PromptHUDMode.redacted, tr("Redacted Count Only (Default)", "仅显示数量（默认）")),
+      (.detailed, tr("Detailed App & Summary (Read-Only)", "应用与摘要（只读）")),
+      (.off, tr("Off", "关闭提醒")),
+    ] { option(hud, title, .hudMode(mode), settings.prompt_hud_mode == mode) }
+    hud.addItem(.separator())
+    for (style, title) in [
+      (PromptHUDStyle.pill, tr("Style A · Frosted Pill (Default)", "A · 灵动磨砂胶囊（默认）")),
+      (.mono, tr("Style B · Mono Ribbon", "B · 极客仪器光带")),
+      (.ambient, tr("Style C · Warm Ambient", "C · 微光氛围玉牌")),
+    ] { option(hud, title, .hudStyle(style), settings.prompt_hud_style == style) }
+    hud.addItem(.separator())
+    for (position, title) in [
+      (PromptHUDPosition.topRight, tr("Top Right (Default)", "右上（默认）")),
+      (.topCenter, tr("Top Center", "顶部居中")),
+      (.topLeft, tr("Top Left", "左上")),
+      (.bottomLeft, tr("Bottom Left", "左下")),
+    ] { option(hud, title, .hudPosition(position), settings.prompt_hud_position == position) }
+
+    let lid = submenu(tr("Closed-Lid Protection", "合盖防休眠"), in: menu)
+    for (mode, title) in [
+      (ClosedLidMode.off, tr("Off (Allow Lid Sleep · Default)", "关闭（允许合盖休眠，默认）")),
+      (.curtain, tr("While Curtain Active", "本次幕布期间")),
+      (.hour, tr("1 Hour", "1 小时")), (.twoHours, tr("2 Hours", "2 小时")),
+      (.fourHours, tr("4 Hours", "4 小时")),
+    ] { option(lid, title, .lid(mode), settings.closed_lid_mode == mode) }
+    lid.addItem(.separator())
+    let status = lidClient.status
+    let minutes = status.minutes.map { " · \($0) min" } ?? ""
+    info(
+      lid,
+      LidInstallation.installed
+        ? status.reason + minutes : tr("Helper missing or outdated", "助手未安装或需更新"))
+    if curtain.mode == .hidden {
+      for (action, title) in [
+        (
+          LidAction.install, tr("Install Closed-Lid Helper (One-Time Admin)...", "安装合盖助手（一次管理员授权）…")
+        ),
+        (.uninstall, tr("Uninstall Closed-Lid Helper...", "卸载合盖助手…")),
+        (.manual, tr("Copy Manual pmset Commands", "复制手动 pmset 命令")),
+      ] {
+        let entry = NSMenuItem(title: title, action: #selector(helperAction(_:)), keyEquivalent: "")
+        entry.target = self
+        entry.representedObject = action
+        lid.addItem(entry)
+      }
     }
     let speed = submenu(tr("Motion speed", "3D 动画速度"), in: menu)
     for value in MotionSpeed.allCases {
@@ -352,7 +440,44 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
   @objc private func configure(_ sender: NSMenuItem) {
     guard let change = sender.representedObject as? PreferenceChange else { return }
-    perform(.configure, change: change)
+    if case .lid(let mode) = change, mode != .off, !LidInstallation.installed {
+      authorize(.install, then: change)
+    } else {
+      perform(.configure, change: change)
+    }
+  }
+
+  @objc private func helperAction(_ sender: NSMenuItem) {
+    guard let action = sender.representedObject as? LidAction else { return }
+    if action == .manual {
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(LidAction.commands, forType: .string)
+    } else {
+      authorize(action)
+    }
+  }
+
+  private func authorize(_ action: LidAction, then change: PreferenceChange? = nil) {
+    guard !authorizing, curtain.mode == .hidden, LiveSessionDetector().current() == .unlocked else {
+      return
+    }
+    authorizing = true
+    DispatchQueue.global(qos: .userInitiated).async {
+      let result = Result { try LidInstallation.authorize(action) }
+      DispatchQueue.main.async {
+        self.authorizing = false
+        switch result {
+        case .success:
+          if let change {
+            self.perform(.configure, change: change)
+          } else if action == .uninstall {
+            self.perform(.configure, change: .lid(.off))
+          }
+        case .failure(let error):
+          if self.curtain.mode == .hidden { self.alert(CurtainError.wrap(error).message) }
+        }
+      }
+    }
   }
   @objc private func refreshAppearance(_ notification: Notification) {
     DispatchQueue.main.async { [weak self] in self?.curtain.refreshPlayback() }
@@ -420,6 +545,9 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     panel.runModal()
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
+    defer { synchronizeSession() }
+    // Headless lid transitions can temporarily report no screens. Keep existing opaque windows.
+    guard !NSScreen.screens.isEmpty else { return }
     do { try curtain.refreshDisplays() } catch { alert(CurtainError.wrap(error).message) }
   }
   func applicationWillTerminate(_ notification: Notification) {

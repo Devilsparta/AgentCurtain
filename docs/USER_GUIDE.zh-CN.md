@@ -11,7 +11,7 @@ AgentCurtain 是为所有 macOS AI 桌面智能体设计的独立开源隐私幕
 1. [一分钟看懂它能帮你解决什么问题](#why)
 2. [第一步 · 下载与安装](#install)（[首次打开受阻](#first-open) · [可选命令行](#cli)）
 3. [第二步 · 30 秒看六景与随机轮换](#gallery)
-4. [第三步 · 日常按键速查](#keys) · [调速、120 fps 与防休眠](#controls)
+4. [第三步 · 日常按键速查](#keys) · [调速、120 fps 与防休眠](#controls) · [弹窗与合盖](#alerts)
 5. [第四步 · 搭配 AI 桌面智能体](#agents)
 6. [进阶小技巧](#tips)
 7. [常见问题、安全边界、升级与卸载](#faq)
@@ -24,7 +24,7 @@ AgentCurtain 是为所有 macOS AI 桌面智能体设计的独立开源隐私幕
 
 按 **⌃⌘L** 则会在每块屏幕上盖一层幕布。旁人看到的是风景，点在幕布空白处也碰不到下面的文件。Mac 仍然解锁，所以 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 这类能直接找到应用按钮和列表的工具，通常可以继续工作。
 
-> **v0.4.2 的全封锁防护与「只锁不露」。** 全封锁隐私幕布开启期间，能防住屏幕偷窥、鼠标乱点/拖拽、普通键盘输入、**⌘Q**、**⌘Tab** 切应用/切桌面、**⌥⌘Esc** 强退绕过与后台应用抢夺焦点（零全局键盘钩子、零额外权限）。按 **Esc**、再按 **⌃⌘L** 或点右下角按钮试图退出时，应用会立即归零呈现限制并先触发 macOS 原生真锁屏（0 帧漏桌面）；收到锁屏信号 2 秒后画面静止以省电（睡眠时立即静止），用 Touch ID 或系统密码解锁后幕布立即消失。
+> **v0.5.0 的全封锁防护与「只锁不露」。** 全封锁隐私幕布开启期间，能防住屏幕偷窥、鼠标乱点/拖拽、普通键盘输入、**⌘Q**、**⌘Tab** 切应用/切桌面、**⌥⌘Esc** 强退绕过与后台应用抢夺焦点（零全局键盘钩子、零额外权限）。按 **Esc**、再按 **⌃⌘L** 或点右下角按钮试图退出时，应用会立即归零呈现限制并先触发 macOS 原生真锁屏（0 帧漏桌面）；收到锁屏信号 2 秒后画面静止以省电（睡眠时立即静止），用 Touch ID 或系统密码解锁后幕布立即消失。
 
 **与原生真锁屏的客观对比：** 为了让无障碍（AX）、浏览器 CDP、单窗口捕获与 CLI/MCP 智能体继续运行，底层 macOS 用户会话保持未锁定状态（注：依赖全屏像素截图 + 全局坐标点击的模式按设计会截到幕布本身），因此不防御 USB/HID 外设硬件注入或物理拆机篡改。**⌃⌘Q** 仍随时可直接触发系统锁屏。
 
@@ -43,22 +43,22 @@ brew install --cask devilsparta/tap/agent-curtain
 **手动安装（DMG）**
 
 1. 点左上角 ** → 关于本机**。确认「芯片」是 Apple M 系列，macOS 版本为 **14 或更高**。Intel Mac 不适用此安装包。
-2. 打开 [GitHub Releases 最新版页面](https://github.com/Devilsparta/AgentCurtain/releases/latest)，在 **Assets** 展开下载列表，选名字以 **`-macos-arm64.dmg`** 结尾的文件。以 [v0.4.2](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.2) 为例，文件名是 `AgentCurtain-v0.4.2-macos-arm64.dmg`。跳过 Source code。
+2. 打开 [GitHub Releases 最新版页面](https://github.com/Devilsparta/AgentCurtain/releases/latest)，在 **Assets** 展开下载列表，选名字以 **`-macos-arm64.dmg`** 结尾的文件。以 [v0.5.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.5.0) 为例，文件名是 `AgentCurtain-0.5.0-macos-arm64.dmg`。跳过 Source code。
 3. [核对下载文件](#verify)后，双击「下载」文件夹里的 DMG。把 **AgentCurtain.app** 拖到访达侧边栏的「应用程序」。等复制完成，推出安装磁盘。
 4. 打开「应用程序」，双击 **AgentCurtain**。它住在屏幕顶部菜单栏，平时没有主窗口。把鼠标停在两个重叠矩形上，看到「AgentCurtain」即可[开始预览](#gallery)。
 
 <a name="verify"></a>
 
 <details>
-<summary><strong>如何核对下载文件？</strong> 展开看 v0.4.2 的例子</summary>
+<summary><strong>如何核对下载文件？</strong> 展开看 v0.5.0 的例子</summary>
 
 在同一发布页下载 `SHA256SUMS.txt`，用文本编辑打开。按 **⌘空格**，搜索「终端」并打开，粘贴下面这行，按回车。假设 DMG 保存在默认的「下载」文件夹，其他版本请替换文件名。
 
 ```bash
-shasum -a 256 ~/Downloads/AgentCurtain-v0.4.2-macos-arm64.dmg
+shasum -a 256 ~/Downloads/AgentCurtain-0.5.0-macos-arm64.dmg
 ```
 
-把结果开头的 64 位字符与清单里 **同名 DMG 那一行**逐字对照。请使用 [v0.4.2 官方 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.2/SHA256SUMS.txt)。不一致就停止安装。匹配说明文件与发布清单一致，仍需自行判断是否信任来源。
+把结果开头的 64 位字符与清单里 **同名 DMG 那一行**逐字对照。请使用 [v0.5.0 官方 SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.5.0/SHA256SUMS.txt)。不一致就停止安装。匹配说明文件与发布清单一致，仍需自行判断是否信任来源。
 
 </details>
 
@@ -66,7 +66,7 @@ shasum -a 256 ~/Downloads/AgentCurtain-v0.4.2-macos-arm64.dmg
 
 ### 首次打开提示「无法验证开发者」或「已损坏」怎么办？
 
-社区版 v0.4.2 采用临时签名，未经 Apple 公证。浏览器下载的文件通常带隔离标记，macOS 会在首次打开时检查它。请先看清提示。
+社区版 v0.5.0 采用 Developer ID 签名，未经 Apple 公证。浏览器下载的文件通常带隔离标记，macOS 会在首次打开时检查它。请先看清提示。
 
 - **无法验证开发者**：确认来源可信、校验一致后，尝试打开一次，再去 **系统设置 → 隐私与安全性**，向下找到被拦截的应用，点「仍要打开」并按系统提示确认。详见 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。
 - **已损坏、将损坏电脑或检测到恶意软件**：停止打开。文件可能确实损坏或被修改。删除下载和已复制的应用，回官方发布页重新下载并核对。警告持续出现时请保留提示文字向项目反馈，不要强行运行。
@@ -166,7 +166,7 @@ curtain preview --duration 5 --theme kyoto
 
 **用电池时**，建议勾选「低电量保护」。未插电且电量小于等于 20% 时自动暂停防休眠。在「保护阈值」里可以选 10%、20% 或 30%。插电后若未到期，会恢复防休眠。保护期间计时照常走。菜单能看到电源、电量（如有）、暂停原因和剩余时间。点「打开系统锁屏设置…」可查看 Mac 自己的策略。正式幕布期间会隐藏这个入口、诊断和退出。
 
-撤幕、请求锁屏、睡眠、切换会话或退出时，应用会释放临时请求。系统的长期电源设置不会变。长任务建议插电。防休眠无法阻止合盖睡眠、覆盖安全策略或保证网络不断线。
+撤幕、请求锁屏、睡眠、切换会话或退出时，应用会释放临时请求。系统的长期电源设置不会变。长任务建议插电。仅凭空闲防休眠无法阻止合盖睡眠、覆盖安全策略或保证网络不断线。
 
 <details>
 <summary>可选命令行操作与状态字段</summary>
@@ -187,6 +187,41 @@ agent-curtain doctor --json
 查看 status 的 `data` 或 doctor 的 `data.status`。`display_max_hz` 是屏幕上限。`motion_speed`、`frame_rate` 是已保存的档位。`power_source`、`battery_percent`（如有）、`low_power_mode` 是电源、电量和低电量模式。`keep_awake_active` 表示两项防休眠请求是否都生效，`keep_awake_remaining_minutes` 是限时剩余分钟数。即使幕布还在，`keep_awake_reason` 也可能是 `low_battery`（电量过低）或 `expired`（已到期）。
 
 </details>
+
+<a name="alerts"></a>
+
+### 怎么知道 AI 在等我？
+
+「阻塞弹窗提醒 (HUD)」默认用右上角的磨砂胶囊显示数量和最久等待时间。**没有任何可点击的审批按钮。** 按 Esc 或 ⌃⌘L，等系统锁屏再解锁，回到原应用核实请求。预览会直接退出。关闭提醒只隐藏画面，状态仍报告数量和类别。详细模式会在幕布和同账户的命令行中显示应用名和最多 140 个字符的摘要。常见令牌和密码会被替换，但项目名、个人信息和其他敏感内容仍可能出现。
+
+应用每两秒对照开启幕布时的窗口列表，识别新出现或处于高层的安全、权限、首次打开和更新提示。仅在已有辅助功能权限时，才检查应用的对话框和同组的允许、拒绝类按钮。已有弹窗及审批卡需稳定四秒。每个应用的检查预算为 25 毫秒，每个窗口最多 240 个元素、深度 7。自绘控件和没有暴露给辅助功能的内容可能漏报，也可能误报。锁屏和合盖暂停渲染期间停止检查。应用不会为此弹出权限申请。
+
+### 合盖后继续运行
+
+1. 默认关闭。先把应用复制到 `/Applications/AgentCurtain.app`。选择「合盖防休眠」里的非关闭档位，或点「安装合盖助手」。首次安装和更新助手由 macOS 要求管理员授权。日常快捷键不会申请授权。若签名变化，请重新安装助手。
+2. 选择「本次幕布期间」或 1、2、4 小时。每次正式开启幕布开始新租约，包括快捷键、菜单、`on`、`toggle` 开启及 `exec --curtain`。预览不申请租约。普通空闲防休眠与合盖保护分别设置。
+3. 确认 `closed_lid_lease_active` 后再合盖。无活动外屏时暂停连续渲染，保留不透明幕布。开盖或接入外屏后恢复。低电量保护沿用 `power guard` 阈值，默认电池供电时 20%，0 为关闭。到期或低电量时租约结束，幕布保留，系统仍可能休眠。请保持通风，收进包前关闭保护并检查实际休眠状态。
+4. 助手通过 `pmset -a disablesleep 1` 暂时改变全系统设置。若原本已开启，助手不写入也不恢复。若外部关闭或在没有其他设置差异时重写为开启，助手让出控制权。调整其他电源选项会保留租约。观察依据是文件变化，无法识别未落盘的操作。
+5. 撤幕、锁屏、关闭保护或客户端断线时，助手仅在仍持有设置时执行 `pmset -a disablesleep 0`。应用崩溃时由套接字断线触发，助手重启后先恢复遗留租约。卸载可选「卸载合盖助手」。手动命令只显示或复制，手动修改需自行恢复。
+
+```text
+agent-curtain prompt-hud
+agent-curtain prompt-hud mode redacted|detailed|off
+agent-curtain prompt-hud style pill|mono|ambient|a|b|c
+agent-curtain prompt-hud position top-right|top-center|top-left|bottom-left
+agent-curtain power lid
+agent-curtain power lid off|curtain|always|1h|2h|4h
+agent-curtain power lid install-helper
+agent-curtain power lid uninstall-helper
+agent-curtain power lid manual-commands
+```
+
+`a/b/c` 依次对应三种样式，`always` 等同于 `curtain`。菜单和 CLI 共用偏好。`status --json` 的 `data` 包含以下字段。
+
+- `prompt_hud_mode`, `prompt_hud_style`, `prompt_hud_position`
+- `blocking_prompt_detected`, `blocking_prompt_count`, `blocking_prompt_oldest_seconds`, `blocking_prompts`
+- `closed_lid_mode`, `closed_lid_helper_installed`, `closed_lid_lease_active`, `closed_lid_owned_by_us`, `closed_lid_remaining_minutes`, `closed_lid_reason`
+- `clamshell_closed`, `clamshell_gpu_paused`
 
 <a name="agents"></a>
 
@@ -298,8 +333,8 @@ agent-curtain exec --curtain --keep-curtain -- agent-desktop snapshot --app Find
 
 ### 6. 怎样彻底卸载？
 
-1. 从菜单退出应用，将「应用程序」里的 `AgentCurtain.app` 移到废纸篓。
-2. 在访达按 **⇧⌘G**，分别前往 `~/.config` 和个人主目录 `~`，移除前者里的 `agent-curtain` 设置文件夹，以及后者里的 `.agent-curtain` 运行目录（如有）。按 **⇧⌘.** 可显示隐藏项目。
+1. 若安装过助手，先在「合盖防休眠」里卸载助手。再从菜单退出应用，将「应用程序」里的 `AgentCurtain.app` 移到废纸篓。
+2. 在访达按 **⇧⌘G**，分别前往 `~/.config` 和个人主目录 `~`，移除前者里的 `agent-curtain` 设置文件夹，以及后者里的 `.agent-curtain` 运行目录（如有）。按 **⇧⌘.** 可显示隐藏项目。退出后可运行 `defaults delete dev.agentcurtain.app` 清除新版偏好。
 3. 如果做过[命令行设置](#cli)，只删除自己创建的 `~/.local/bin/agent-curtain`、`~/.local/bin/curtain` 两个链接，并移除自己在 `~/.zshrc` 里添加的 PATH 行。另装的 Skill 可在对应 AI 工具里单独移除。无需卸载系统登录插件。
 
 [⬆️ 回到目录](#目录) · [⬅️ 返回项目首页](../README.zh-CN.md) · [English](USER_GUIDE.md)

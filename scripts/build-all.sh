@@ -3,18 +3,22 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -s) = Darwin && $(uname -m) = arm64 ]] || { echo "Build on an Apple Silicon Mac" >&2; exit 1; }
 # Avoid embedding local debug paths or rewriting signed Mach-O link-edit data.
-swift build -c release -debug-info-format none
+swift build -c release -Xswiftc -warnings-as-errors -debug-info-format none
 products=$(swift build -c release --show-bin-path)
 app=dist/AgentCurtain.app
 version=$(awk -F'"' '/^public let version = / {print $2}' Sources/AgentCurtainCore/Models/CLI.swift)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 mkdir -p dist/bin
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
+helper="$app/Contents/Helpers/agent-curtain-clamshell-helper"
+install -m 755 "$products/agent-curtain-clamshell-helper" "$helper"
+install -m 644 scripts/lid-helper.sh "$app/Contents/Resources/lid-helper.sh"
+sh -n "$app/Contents/Resources/lid-helper.sh"
 install -m 755 "$products/agent-curtain" dist/bin/agent-curtain
 ln -sfn agent-curtain dist/bin/curtain
 install -m 755 "$products/AgentCurtain" "$app/Contents/MacOS/"
-for binary in dist/bin/agent-curtain "$app/Contents/MacOS/AgentCurtain"; do
+for binary in "$helper" dist/bin/agent-curtain "$app/Contents/MacOS/AgentCurtain"; do
   if LC_ALL=C grep -aFq "$PWD/" "$binary"; then
     echo "Build path leaked into $binary" >&2
     exit 1
@@ -42,10 +46,11 @@ sign=(--force --sign - --timestamp=none)
 if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
   sign=(--force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp)
 fi
+codesign "${sign[@]}" "$helper"
 codesign "${sign[@]}" dist/bin/agent-curtain
 cp -p dist/bin/agent-curtain "$app/Contents/MacOS/agent-curtain"
 codesign "${sign[@]}" "$app"
-for item in "$app" dist/bin/agent-curtain "$app/Contents/MacOS/agent-curtain"; do
+for item in "$helper" "$app" dist/bin/agent-curtain "$app/Contents/MacOS/agent-curtain"; do
   codesign --verify --deep --strict --verbose=2 "$item"
 done
 [[ $(readlink dist/bin/curtain) == agent-curtain ]]

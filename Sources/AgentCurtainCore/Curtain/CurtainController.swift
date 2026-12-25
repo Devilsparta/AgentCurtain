@@ -71,6 +71,11 @@ public struct Request: Codable {
 }
 
 public struct Reply: Codable {
+  public var prompts: [BlockingPrompt]?
+  public var lid: LeaseStatus?
+  public var gpuPaused: Bool?
+  public var clamshell: Bool?
+  public var daemonVersion: String?
   public let mode: CurtainMode
   public let shortcuts: HotkeyStatus?
   public let error: CurtainError?
@@ -88,6 +93,7 @@ public struct Reply: Codable {
     activeTheme: Theme? = nil, lockExit: LockExit? = nil,
     settings: CurtainConfig? = nil, awakeReason: AwakeReason? = nil, remainingMinutes: Int? = nil
   ) {
+    self.daemonVersion = version
     self.settings = settings
     self.awakeReason = awakeReason
     self.remainingMinutes = remainingMinutes
@@ -125,6 +131,10 @@ public final class CurtainController {
     var sawLockedSession: Bool
   }
   private var hold: LockHold?
+  public var suspending: Bool { hold != nil || lockExit != nil }
+  public var lidMode: ClosedLidMode {
+    mode == .active && !suspending ? preference.closed_lid_mode : .off
+  }
   public var nextTickDelay: TimeInterval? {
     guard mode != .hidden else { return nil }
     guard let hold else { return 0.25 }
@@ -435,6 +445,7 @@ public final class CurtainController {
     try hotkeys.store.save(settings)
     preference = settings
     switch change {
+    case .hudMode, .hudStyle, .hudPosition, .lid: break
     case .speed, .fps: refreshPlayback()
     case .power:
       powerDeadline = nil

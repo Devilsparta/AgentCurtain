@@ -16,7 +16,32 @@ public enum DesktopState: String, Codable {
   }
 }
 
+@propertyWrapper public struct NullableInt: Encodable {
+  public var wrappedValue: Int?
+  public init(wrappedValue: Int? = nil) { self.wrappedValue = wrappedValue }
+  public func encode(to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    try container.encode(wrappedValue)
+  }
+}
+
 public struct StatusReport: Encodable {
+  public let daemon_version: String?
+  public let prompt_hud_mode: PromptHUDMode
+  public let prompt_hud_style: PromptHUDStyle
+  public let prompt_hud_position: PromptHUDPosition
+  public let blocking_prompt_detected: Bool
+  public let blocking_prompt_count: Int
+  @NullableInt public private(set) var blocking_prompt_oldest_seconds: Int?
+  public let blocking_prompts: [BlockingPrompt]
+  public let closed_lid_mode: ClosedLidMode
+  public let closed_lid_helper_installed: Bool
+  public let closed_lid_lease_active: Bool
+  public let closed_lid_owned_by_us: Bool
+  @NullableInt public private(set) var closed_lid_remaining_minutes: Int?
+  public let closed_lid_reason: String
+  public let clamshell_closed: Bool
+  public let clamshell_gpu_paused: Bool
   public let version = AgentCurtainCore.version
   public let session: Session
   public let state: DesktopState?
@@ -39,7 +64,7 @@ public struct StatusReport: Encodable {
   public let keep_awake_remaining_minutes: Int?
   public let keep_awake_reason: AwakeReason
   public let unattended_advice =
-    "Use AC power for long tasks. Idle prevention cannot guarantee connectivity or override lid sleep or policy. Press Control-Command-Q anytime to lock macOS directly."
+    "Use AC power for long tasks. Idle assertions alone cannot override lid sleep. Check the separate closed-lid lease and keep the Mac ventilated. Press Control-Command-Q anytime to lock macOS directly."
   public let keep_awake_while_active: Bool
   public let keep_awake_active: Bool
   public let mode: CurtainMode
@@ -76,6 +101,25 @@ public struct StatusReport: Encodable {
     }
     connection_error = connectionError
     let settings = reply?.settings ?? (try? store.load()) ?? CurtainConfig()
+    daemon_version = reply?.daemonVersion
+    prompt_hud_mode = settings.prompt_hud_mode
+    prompt_hud_style = settings.prompt_hud_style
+    prompt_hud_position = settings.prompt_hud_position
+    blocking_prompts =
+      curtain_visible && !lock_pending
+      ? (reply?.prompts ?? []).map { $0.filtered(settings.prompt_hud_mode) } : []
+    blocking_prompt_detected = !blocking_prompts.isEmpty
+    blocking_prompt_count = blocking_prompts.count
+    blocking_prompt_oldest_seconds = blocking_prompts.map(\.waiting_seconds).max()
+    closed_lid_mode = settings.closed_lid_mode
+    closed_lid_helper_installed = LidInstallation.installed
+    let lease = reply?.lid ?? LeaseStatus()
+    closed_lid_lease_active = lease.active
+    closed_lid_owned_by_us = lease.owned
+    closed_lid_remaining_minutes = lease.minutes
+    closed_lid_reason = lease.reason
+    clamshell_closed = reply?.clamshell ?? Lid.property("AppleClamshellState") ?? false
+    clamshell_gpu_paused = reply?.gpuPaused ?? false
     motion_speed = settings.motion_speed
     frame_rate = settings.frame_rate
     display_max_hz = device.maximumFPS

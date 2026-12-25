@@ -55,10 +55,18 @@ public enum PreferenceChange: Codable, Equatable {
   case fps(FrameRate)
   case power(PowerPreset)
   case guardPercent(Int)
+  case hudMode(PromptHUDMode)
+  case hudStyle(PromptHUDStyle)
+  case hudPosition(PromptHUDPosition)
+  case lid(ClosedLidMode)
 
   public func applying(to config: CurtainConfig) throws -> CurtainConfig {
     var next = config
     switch self {
+    case .hudMode(let value): next.prompt_hud_mode = value
+    case .hudStyle(let value): next.prompt_hud_style = value
+    case .hudPosition(let value): next.prompt_hud_position = value
+    case .lid(let value): next.closed_lid_mode = value
     case .speed(let value): next.motion_speed = value
     case .fps(let value): next.frame_rate = value
     case .power(let preset):

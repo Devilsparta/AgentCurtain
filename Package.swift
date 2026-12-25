@@ -7,13 +7,16 @@ let package = Package(
     products: [
         .library(name: "AgentCurtainCore", targets: ["AgentCurtainCore"]),
         .executable(name: "agent-curtain", targets: ["agent-curtain"]),
+        .executable(name: "agent-curtain-clamshell-helper", targets: ["ClamshellHelper"]),
         .executable(name: "AgentCurtain", targets: ["AgentCurtainApp"])
     ],
     targets: [
-        .target(name: "AgentCurtainCore"),
+        .target(name: "LidCore"),
+        .executableTarget(name: "ClamshellHelper", dependencies: ["LidCore"]),
+        .target(name: "AgentCurtainCore", dependencies: ["LidCore"]),
         .executableTarget(name: "agent-curtain", dependencies: ["AgentCurtainCore"]),
         .target(name: "CurtainArt", dependencies: ["AgentCurtainCore"]),
-        .executableTarget(name: "AgentCurtainApp", dependencies: ["AgentCurtainCore", "CurtainArt"]),
-        .testTarget(name: "AgentCurtainTests", dependencies: ["AgentCurtainCore", "CurtainArt"])
+        .executableTarget(name: "AgentCurtainApp", dependencies: ["AgentCurtainCore", "CurtainArt", "LidCore"]),
+        .testTarget(name: "AgentCurtainTests", dependencies: ["AgentCurtainCore", "CurtainArt", "LidCore"])
     ]
 )

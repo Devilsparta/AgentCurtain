@@ -1,16 +1,30 @@
 # AgentCurtain
 
-[简体中文](README.zh-CN.md) · **[📖 User Guide (5-Minute Quick Start)](docs/USER_GUIDE.md)** · [Download v0.4.2](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.2) · macOS 14+ · Apple Silicon · MIT
+[简体中文](README.zh-CN.md) · **[📖 User Guide (5-Minute Quick Start)](docs/USER_GUIDE.md)** · [Download v0.5.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.5.0) · macOS 14+ · Apple Silicon · MIT
 
 AgentCurtain is an independent, open-source privacy curtain for macOS AI computer-use agents. Press **⌃⌘L** to cover your displays while tools work through Accessibility or browser APIs. Choose from six native Metal scenes, up to 120 fps, timed sleep prevention, native `⌘Tab` / `⌥⌘Esc` lockdown, focus protection and Lock-on-Exit.
 
 https://github.com/user-attachments/assets/9a07ac83-cae5-44e8-a87f-ff73c0c93d20
 
-> **Honest security boundary (v0.4.2).** While the full curtain is active, it blocks shoulder surfing, stray clicks/drags, plain keyboard input, **⌘Q**, **⌘Tab** app/Space switching, **⌥⌘Esc** Force Quit bypasses and background focus theft—and local exit (**Esc**, **⌃⌘L**, or the corner button) triggers native macOS lock first with zero desktop flash. To keep Accessibility (AX), browser CDP, single-window capture and CLI/MCP agents running, the underlying macOS user session stays unlocked (whole-screen screenshot + global coordinate click modes see the curtain by design), so it does not defend against USB/HID hardware injection or physical tampering. **⌃⌘Q** triggers native macOS lock directly at any time. AgentCurtain never asks for credentials, changes authentication settings or installs a global keyboard hook.
+> **Honest security boundary (v0.5.0).** While the full curtain is active, it blocks shoulder surfing, stray clicks/drags, plain keyboard input, **⌘Q**, **⌘Tab** app/Space switching, **⌥⌘Esc** Force Quit bypasses and background focus theft—and local exit (**Esc**, **⌃⌘L**, or the corner button) triggers native macOS lock first with zero desktop flash. To keep Accessibility (AX), browser CDP, single-window capture and CLI/MCP agents running, the underlying macOS user session stays unlocked (whole-screen screenshot + global coordinate click modes see the curtain by design), so it does not defend against USB/HID hardware injection or physical tampering. **⌃⌘Q** triggers native macOS lock directly at any time. AgentCurtain never asks for credentials, changes authentication settings or installs a global keyboard hook.
 
 **New here?** Follow the [installation guide](docs/USER_GUIDE.md#install), then choose **Preview for 4 seconds** in the menu bar. The preview returns you directly to your desktop.
 
-## Themes in v0.4.2
+## New in v0.5.0 · Waiting prompts and closed-lid sessions
+
+**Prompt Alerts (HUD)** shows the number of waiting prompts and the oldest wait in the top-right corner. Press Esc or ⌃⌘L to lock the Mac, then unlock to review. The overlay accepts no input. Choose Frosted Pill, Mono Ribbon or Warm Ambient. Detailed mode exposes the app and a sanitized summary to anyone nearby.
+
+**Closed-Lid Protection** defaults to Off. With the app in `/Applications`, choose While Curtain Active or 1, 2 or 4 hours and authorize the optional helper through macOS. Each full activation starts a separate lease. Expiry, the battery guard and disconnection release only the helper's own setting. Expiry leaves the curtain up. Rendering pauses with the lid shut and no active external display. See the [user guide](docs/USER_GUIDE.md#alerts).
+
+```bash
+agent-curtain prompt-hud
+agent-curtain prompt-hud style ambient
+agent-curtain prompt-hud position top-center
+agent-curtain power lid
+agent-curtain status --json
+```
+
+## Themes in v0.5.0
 
 <table>
   <tr>
@@ -37,9 +51,9 @@ brew install --cask devilsparta/tap/agent-curtain
 
 **Manual installation (DMG)**
 
-Quit any older menu bar instance before upgrading. Verify `AgentCurtain-v0.4.2-macos-arm64.dmg` against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.2/SHA256SUMS.txt).
+Quit any older menu bar instance before upgrading. Verify `AgentCurtain-0.5.0-macos-arm64.dmg` against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.5.0/SHA256SUMS.txt).
 
-ZIP and tar.gz downloads have separate entries. Copy `AgentCurtain.app` to Applications and open it. The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit. The published builds are ad-hoc signed and have not been notarized. If macOS blocks the app, [check the download and read the warning](docs/USER_GUIDE.md#first-open).
+ZIP and tar.gz downloads have separate entries. Copy `AgentCurtain.app` to Applications and open it. The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit. The v0.5.0 release is Developer ID signed and has not been notarized. If macOS blocks the app, [check the download and read the warning](docs/USER_GUIDE.md#first-open).
 
 The package includes `bin/agent-curtain` and its symlink `bin/curtain`. Keep the app beside `bin` when using the portable layout. If you copied only the app, use the embedded CLI.
 
@@ -83,7 +97,7 @@ Choose settings before showing the curtain. Changes from the menu or CLI are sav
 
 **120 fps ProMotion** requests the highest preset. [SceneKit chooses the actual rate](https://developer.apple.com/documentation/scenekit/scnview/preferredframespersecond) according to display capabilities. A 60 Hz screen tops out at 60 fps. GPU load also matters. Still, Static and Reduce Motion pause continuous rendering. To resume, choose a moving speed and a non-static rate with Reduce Motion off.
 
-During coverage, including previews, AgentCurtain requests temporary IOKit protection from both display and system idle sleep. The timer starts when coverage begins or you select a timed preset while covered. Expiry releases both requests and leaves the curtain up. The guard suspends them on low battery. Connecting power restores them if time remains. Dismissal, lock requests, sleep, session changes and quitting release them. `on --no-keep-awake` opts out for one activation. No permanent power settings change. Lid sleep, security policies and network interruptions can still stop a job.
+During coverage, including previews, AgentCurtain requests temporary IOKit protection from both display and system idle sleep. The timer starts when coverage begins or you select a timed preset while covered. Expiry releases both requests and leaves the curtain up. The guard suspends them on low battery. Connecting power restores them if time remains. Dismissal, lock requests, sleep, session changes and quitting release them. `on --no-keep-awake` opts out for one activation. Idle assertions alone cannot prevent lid sleep. The optional closed-lid helper changes a system-wide power setting for the lease. Security policies and network interruptions can still stop a job.
 
 Inspect `status --json` under `data` or `doctor --json` under `data.status`. Look for `motion_speed`, `frame_rate`, `display_max_hz`, `power_source`, `battery_percent` when available, `low_power_mode`, `keep_awake_active`, `keep_awake_remaining_minutes` and `keep_awake_reason` (including `expired` or `low_battery`). The menu hides system settings, diagnostics and Quit during full coverage.
 
@@ -106,7 +120,7 @@ Existing `~/.config/agent-curtain/config.json` files still work. With no `power_
 
 Window titles and accessibility help identify the curtain as user-requested privacy protection. These descriptions are advisory. Other software may ignore them. Target the intended app directly and leave the corner exit button to the local user.
 
-### Full curtain lockdown, watchdog & Lock-on-Exit in v0.4.2
+### Full curtain lockdown, watchdog & Lock-on-Exit in v0.5.0
 
 | Action | Full curtain (`mode: privacy`) | Preview (`mode: preview`) |
 | --- | --- | --- |
@@ -184,7 +198,7 @@ Place `--json` before the child separator. Every command supports an envelope co
 With `exec --json`, child stdout is routed to stderr so stdout contains just the envelope. Check the child exit code even when `ok` is true.
 
 ```json
-{"version":"0.4.2","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.5.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## Configuration and limits
@@ -201,12 +215,12 @@ Use Xcode with Swift 6. If standalone Command Line Tools cannot import Testing, 
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-swift test
+swift test -Xswiftc -warnings-as-errors
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.4.2
+./scripts/package-release.sh 0.5.0
 ```
 
-Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration, power assertions, lock requests and child commands. Socket tests use a private temporary directory. Smoke checks run only help, status and doctor. These checks do not exercise live windows, hotkeys or locking.
+Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration, power assertions, lock requests and child commands. Socket tests use a private temporary directory. Smoke checks use read-only commands. These checks do not exercise live windows, hotkeys or locking.
 
 Set `APPLE_SIGNING_IDENTITY` for both scripts to use a Developer ID identity. Notarization is separate. The macOS 15 workflows test pushes and pull requests, then publish tagged releases with three packages and SHA-256 checksums.

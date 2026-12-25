@@ -1,16 +1,30 @@
 # AgentCurtain
 
-[English](README.md) · **[📖 保姆级使用指南（5 分钟上手）](docs/USER_GUIDE.zh-CN.md)** · [下载 v0.4.2](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.4.2) · macOS 14 及以上版本 · Apple Silicon · MIT
+[English](README.md) · **[📖 保姆级使用指南（5 分钟上手）](docs/USER_GUIDE.zh-CN.md)** · [下载 v0.5.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.5.0) · macOS 14 及以上版本 · Apple Silicon · MIT
 
 AgentCurtain 是面向所有 macOS AI 桌面智能体的独立开源隐私幕布。按 **⌃⌘L**，六套原生 Metal 3D 场景为桌面遮挡视线，支持最高 120 fps、限时防休眠、原生 `⌘Tab` / `⌥⌘Esc` 封锁、焦点守护与退出时锁屏。后台工具仍可通过辅助功能或浏览器接口操作目标应用。
 
 https://github.com/user-attachments/assets/06eb8b37-b905-439d-9f11-ae3db4bcf26f
 
-> **客观安全边界（v0.4.2）。** 全封锁隐私幕布开启期间，能防住屏幕偷窥、鼠标乱点/拖拽、普通键盘输入、**⌘Q**、**⌘Tab** 切应用/切桌面、**⌥⌘Esc** 强退绕过与后台应用抢夺焦点；按 **Esc**、**⌃⌘L** 或右下角按钮试图关幕布时，会先触发 macOS 原生真锁屏（0 帧漏桌面）。与原生真锁屏的客观差距在于：为了让无障碍（AX）、浏览器 CDP、单窗口捕获与 CLI/MCP 智能体继续运行，底层 macOS 用户会话保持未锁定状态（注：依赖全屏像素截图 + 全局坐标点击的模式按设计会截到幕布本身），因此不防御 USB/HID 外设硬件注入或物理拆机篡改。**⌃⌘Q** 仍随时可直接触发系统锁屏。AgentCurtain 不索取凭据、不修改系统认证设置，也不安装全局键盘钩子。
+> **客观安全边界（v0.5.0）。** 全封锁隐私幕布开启期间，能防住屏幕偷窥、鼠标乱点/拖拽、普通键盘输入、**⌘Q**、**⌘Tab** 切应用/切桌面、**⌥⌘Esc** 强退绕过与后台应用抢夺焦点；按 **Esc**、**⌃⌘L** 或右下角按钮试图关幕布时，会先触发 macOS 原生真锁屏（0 帧漏桌面）。与原生真锁屏的客观差距在于：为了让无障碍（AX）、浏览器 CDP、单窗口捕获与 CLI/MCP 智能体继续运行，底层 macOS 用户会话保持未锁定状态（注：依赖全屏像素截图 + 全局坐标点击的模式按设计会截到幕布本身），因此不防御 USB/HID 外设硬件注入或物理拆机篡改。**⌃⌘Q** 仍随时可直接触发系统锁屏。AgentCurtain 不索取凭据、不修改系统认证设置，也不安装全局键盘钩子。
 
 **第一次用？** 跟着[图文指南](docs/USER_GUIDE.zh-CN.md#install)安装，再从菜单栏选「预览 4 秒」。预览结束直接回到桌面。
 
-## v0.4.2 幕布主题
+## v0.5.0 · 查看等待中的操作，按次设置合盖保护
+
+**阻塞弹窗提醒 (HUD)** 默认在右上角显示数量和最久等待时间。要查看原弹窗，请按 Esc 或 ⌃⌘L 锁定 Mac，解锁后再操作。提醒层无法点击。可选磨砂胶囊、仪器光带、微光氛围三种样式。详细模式会显示应用名和脱敏摘要，旁人也能看到。
+
+**合盖防休眠** 默认关闭。把应用放入 `/Applications`，在菜单中任选「本次幕布期间」或 1、2、4 小时，按 macOS 提示授权安装助手。每次正式开启幕布单独计时。到期、触发低电量保护或应用断开后，助手只撤销自己持有的设置。计时结束保留幕布。合盖且没有活动外屏时，场景暂停渲染。详见[使用指南](docs/USER_GUIDE.zh-CN.md#alerts)。
+
+```bash
+agent-curtain prompt-hud
+agent-curtain prompt-hud style ambient
+agent-curtain prompt-hud position top-center
+agent-curtain power lid
+agent-curtain status --json
+```
+
+## v0.5.0 幕布主题
 
 <table>
   <tr>
@@ -37,9 +51,9 @@ brew install --cask devilsparta/tap/agent-curtain
 
 **手动安装（DMG）**
 
-升级时先退出旧版菜单栏应用。下载 `AgentCurtain-v0.4.2-macos-arm64.dmg`，对照 [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.4.2/SHA256SUMS.txt) 核对 SHA-256。
+升级时先退出旧版菜单栏应用。下载 `AgentCurtain-0.5.0-macos-arm64.dmg`，对照 [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.5.0/SHA256SUMS.txt) 核对 SHA-256。
 
-也可下载 ZIP 或 tar.gz 并校验对应条目。把 `AgentCurtain.app` 复制到“应用程序”后打开。菜单栏图标提供 4 秒预览、快捷键开关、诊断与退出。公开发行包采用临时签名，未经 Apple 公证。若系统阻止打开，请先[核对下载文件并查看提示](docs/USER_GUIDE.zh-CN.md#first-open)。
+也可下载 ZIP 或 tar.gz 并校验对应条目。把 `AgentCurtain.app` 复制到“应用程序”后打开。菜单栏图标提供 4 秒预览、快捷键开关、诊断与退出。v0.5.0 发行包使用 Developer ID 签名，未经 Apple 公证。若系统阻止打开，请先[核对下载文件并查看提示](docs/USER_GUIDE.zh-CN.md#first-open)。
 
 发行包包含 `bin/agent-curtain` 和短别名软链 `bin/curtain`。便携使用时请保留同级的应用。如果只复制了应用，可使用内置 CLI。
 
@@ -83,7 +97,7 @@ agent-curtain off
 
 **120 fps ProMotion** 是最高目标档位。[SceneKit 会根据屏幕能力选择实际帧率](https://developer.apple.com/documentation/scenekit/scnview/preferredframespersecond)。60 Hz 屏幕最高 60 fps，实际表现还取决于 GPU 负载。「静止」「静态省电」或系统「减弱动态效果」都会暂停连续渲染。恢复动画时请检查这三项。
 
-幕布显示期间（含预览），应用通过 IOKit 临时请求显示器和系统都不因空闲而休眠。限时从开启幕布或重新选择限时档开始计算。**时间到只释放两项请求，幕布仍在。** 触发低电量保护会暂停防休眠，插电后若未到期就自动恢复。撤幕、请求锁屏、睡眠、切换会话或退出时释放。`on --no-keep-awake` 只对本次关闭防休眠。应用不改系统长期设置。合盖、安全策略及网络中断仍可能影响任务。
+幕布显示期间（含预览），应用通过 IOKit 临时请求显示器和系统都不因空闲而休眠。限时从开启幕布或重新选择限时档开始计算。**时间到只释放两项请求，幕布仍在。** 触发低电量保护会暂停防休眠，插电后若未到期就自动恢复。撤幕、请求锁屏、睡眠、切换会话或退出时释放。`on --no-keep-awake` 只对本次关闭防休眠。普通防休眠不阻止合盖睡眠。单独启用合盖助手时，它会在租约期间更改系统级电源设置。安全策略和网络中断仍可能影响任务。
 
 在 `status --json` 的 `data` 或 `doctor --json` 的 `data.status` 下查看 `motion_speed`、`frame_rate`、`display_max_hz`、`power_source`、`battery_percent`（如有）、`low_power_mode`、`keep_awake_active`、`keep_awake_remaining_minutes` 和 `keep_awake_reason`。`expired` 表示到期，`low_battery` 表示触发保护。正式幕布期间菜单隐藏系统设置、诊断和退出。
 
@@ -106,7 +120,7 @@ agent-curtain off
 
 幕布窗口标题和辅助功能帮助会向桌面工具说明这是用户主动开启的防窥层。其他软件可能忽略这些提示。Agent 应直接操作目标应用，将右下角退出按钮留给本地用户。
 
-### v0.4.2 全封锁防护、看门狗保底与退出时锁屏
+### v0.5.0 全封锁防护、看门狗保底与退出时锁屏
 
 | 操作 | 正式全封锁幕布（`mode: privacy`） | 预览（`mode: preview`） |
 | --- | --- | --- |
@@ -184,7 +198,7 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 使用 `exec --json` 时，子进程标准输出会转到标准错误，标准输出只保留一份 JSON。即使 `ok` 为真也应检查子进程退出码。
 
 ```json
-{"version":"0.4.2","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.5.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## 配置与限制
@@ -201,12 +215,12 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-swift test
+swift test -Xswiftc -warnings-as-errors
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.4.2
+./scripts/package-release.sh 0.5.0
 ```
 
-单元测试用协议替身模拟窗口、会话、权限、快捷键、配置、电源断言、锁屏请求和子进程。套接字测试使用私有临时目录。冒烟测试仅查询帮助、状态和诊断，不启动真实幕布、注册快捷键或锁屏。
+单元测试用协议替身模拟窗口、会话、权限、快捷键、配置、电源断言、锁屏请求和子进程。套接字测试使用私有临时目录。冒烟测试仅运行只读查询，不启动真实幕布、注册快捷键或锁屏。
 
 为构建和打包脚本设置 `APPLE_SIGNING_IDENTITY` 可使用 Developer ID 证书签名。公证需另行完成。macOS 15 工作流检查推送与拉取请求，根据版本标签发布三种格式的安装包和 SHA-256 校验清单。

@@ -16,7 +16,12 @@ public struct Arguments {
       status | doctor
       hotkey status | enable | restore     app shortcuts only (⌃⌘L)
       exec [--curtain] [--keep-curtain] [--json] -- COMMAND [ARG...]
-      --help
+      prompt-hud [mode redacted|detailed|off]
+      prompt-hud style pill|mono|ambient|a|b|c
+      prompt-hud position top-right|top-center|top-left|bottom-left
+      power lid [off|curtain|always|1h|2h|4h]
+      power lid install-helper|uninstall-helper|manual-commands
+      --help | --version
 
     Full curtain blocks shoulder surfing, stray input, ⌘Tab, ⌥⌘Esc and focus theft.
     Esc, the app shortcut, the corner button and toggle request macOS lock on exit (0-frame exposure).
@@ -30,6 +35,7 @@ public struct Arguments {
   public private(set) var curtain = false
   public private(set) var keepCurtain = false
   public let child: [String]
+  public private(set) var lidAction: LidAction?
   public private(set) var change: PreferenceChange?
   public private(set) var theme: Theme?
   public private(set) var noKeepAwake = false
@@ -40,6 +46,7 @@ public struct Arguments {
     var name = names.first ?? "--help"
     if name == "hotkey", names.count >= 2 { name += " " + names[1] }
     if name == "power", names.dropFirst().first == "guard" { name = "power guard" }
+    if name == "power", names.dropFirst().first == "lid" { name = "power lid" }
     return (name, options.contains("--json"))
   }
 
@@ -54,8 +61,29 @@ public struct Arguments {
     }
     var allowed: Set<String>
     switch command {
-    case "--help", "help", "doctor", "status", "start", "daemon", "stop", "hide", "off", "toggle",
+    case "--version", "--help", "help", "doctor", "status", "start", "daemon", "stop", "hide",
+      "off", "toggle",
       "hotkey status", "hotkey enable", "hotkey restore":
+      allowed = []
+    case "prompt-hud":
+      if let key = flags.popFirst() {
+        guard let value = flags.popFirst() else { throw usage("Missing HUD value.") }
+        switch key {
+        case "mode": change = PromptHUDMode(rawValue: value).map(PreferenceChange.hudMode)
+        case "style": change = PromptHUDStyle(argument: value).map(PreferenceChange.hudStyle)
+        case "position":
+          change = PromptHUDPosition(rawValue: value).map(PreferenceChange.hudPosition)
+        default: break
+        }
+        guard change != nil else { throw usage("Invalid HUD setting.") }
+      }
+      allowed = []
+    case "power lid":
+      if let value = flags.popFirst() {
+        lidAction = LidAction(rawValue: value)
+        change = ClosedLidMode(argument: value).map(PreferenceChange.lid)
+        guard change != nil || lidAction != nil else { throw usage("Invalid closed-lid option.") }
+      }
       allowed = []
     case "speed", "fps", "power", "power guard":
       if let value = flags.popFirst() {
