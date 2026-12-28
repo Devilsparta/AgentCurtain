@@ -163,7 +163,9 @@ struct PromptTests {
     #expect((hud?.summary != nil) == (mode == .detailed))
     if mode == .redacted {
       #expect(hud?.title == "2 Blocking Prompts Waiting")
-      #expect(hud?.timer == "01:28")
+      let expected =
+        Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "等待 01:28" : "Wait 01:28"
+      #expect(hud?.timer == expected)
     }
     if mode == .detailed { #expect(hud?.badge == "+1 more waiting") }
     f.desktop.state = .screenLocked
@@ -437,10 +439,10 @@ extension PromptTests {
       PromptNode(role: "AXStaticText", parent: 6, label: "Options"),
     ]
     let cards = NotificationBanners.parse(nodes, knownApps: ["mail", "wechat"])
-    #expect(cards.map(\.app) == ["Mail", "WeChat"])
-    #expect(cards.first?.summary == "OTP [REDACTED]" && cards.last?.title == "Private")
+    #expect(cards.map(\.item.app) == ["Mail", "WeChat"])
+    #expect(cards.first?.item.summary == "OTP [REDACTED]" && cards.last?.item.title == "Private")
     let unknown = NotificationBanners.parse(nodes, knownApps: [])
-    #expect(unknown.allSatisfy { $0.app == nil })
+    #expect(unknown.allSatisfy { $0.item.app == nil })
     var fallback = Array(nodes.prefix(6))
     fallback[1].subrole = ""
     #expect(NotificationBanners.parse(fallback, knownApps: ["mail"]) == Array(cards.prefix(1)))
@@ -457,7 +459,10 @@ extension PromptTests {
       session.items(now: 8).allSatisfy { $0.app == nil && $0.title == nil && $0.summary == nil })
     for i in 1...51 {
       session.ingest(
-        [SystemNotificationItem(app: "Mail", title: String(i), summary: nil)], now: Double(i + 10),
+        [
+          NotificationBanner(
+            item: SystemNotificationItem(app: "Mail", title: String(i), summary: nil))
+        ], now: Double(i + 10),
         mode: .preview)
     }
     let recent = session.items(now: 62)
@@ -605,5 +610,141 @@ extension PromptTests {
     let loaded = try store.load()
     #expect(loaded.notification_hud_mode == .apps && loaded.notification_hud_position == .topCenter)
     #expect(loaded.prompt_hud_mode == .redacted && loaded.prompt_hud_position == .topRight)
+  }
+}
+
+extension PromptTests {
+  @MainActor @Test func labeledWaitTimerFitsAndAligns() throws {
+    let view = PromptHUDView(frame: .zero)
+    let rect = CGRect(x: 0, y: 0, width: 375, height: 768)
+    var settings = CurtainConfig()
+    var sample = finding
+    sample.waiting_seconds = 12
+    func labels(_ v: NSView) -> [NSTextField] {
+      v.subviews.compactMap { $0 as? NSTextField } + v.subviews.flatMap(labels)
+    }
+    for style in PromptHUDStyle.allCases {
+      settings.prompt_hud_style = style
+      for chinese in [true, false] {
+        let hud = try #require(PromptHUD([sample], settings: settings, chinese: chinese))
+        #expect(hud.timer == (chinese ? "等待 00:12" : "Wait 00:12"))
+        view.present(hud, in: rect)
+        let fields = labels(view)
+        let timer = try #require(fields.first { $0.stringValue == hud.timer })
+        let headline = try #require(fields.first { $0.stringValue == hud.title })
+        #expect(timer.font?.pointSize == (style == .mono ? 11.5 : 12))
+        #expect(timer.frame.width >= timer.intrinsicContentSize.width)
+        #expect(timer.frame.minX > headline.frame.maxX)
+        let baseline = headline.frame.maxY - headline.firstBaselineOffsetFromTop
+        #expect(abs(timer.frame.maxY - timer.firstBaselineOffsetFromTop - baseline) < 1)
+      }
+    }
+  }
+
+  @Test func parsesOnlyDeliveryMetadata() throws {
+    let text =
+      #"2026-12-28 usernoted[1] Presenting <NotificationRecord app:"com.apple.ScriptEditor2" ident:"opaque" req:"value" uuid:"5E0C9B09" source:"test"> as banner"#
+    let parsed = try #require(NotificationDelivery.parse(text))
+    #expect(parsed.bundleID == "com.apple.ScriptEditor2" && parsed.uuid == "5e0c9b09")
+    let full = "5E0C9B09-2334-4656-B7C6-123456789012"
+    #expect(
+      NotificationDelivery.parse(text.replacingOccurrences(of: "5E0C9B09", with: full))?.uuid
+        == full.lowercased())
+    for invalid in [
+      "", "Presenting <NotificationRecord",
+      text.replacingOccurrences(of: "Presenting", with: "Removing"),
+      text.replacingOccurrences(of: "5E0C9B09", with: "<private>"),
+      text.replacingOccurrences(of: "com.apple.ScriptEditor2", with: "<private>"),
+    ] {
+      #expect(NotificationDelivery.parse(invalid) == nil)
+    }
+  }
+
+  @Test(arguments: NotificationHUDMode.allCases)
+  func notificationDeliveryPrivacy(_ mode: NotificationHUDMode) {
+    let log = NotificationDelivery(bundleID: "com.apple.mail", uuid: "00112233")
+    let item = NotificationBanner(
+      item: SystemNotificationItem(app: "Mail", title: "Subject", summary: "OTP 123456"))
+    for bannerFirst in [true, false] {
+      var session = NotificationSession()
+      if bannerFirst { session.ingest([item], now: 0, mode: mode) }
+      session.ingest(log, appName: "Mail", now: 1, mode: mode)
+      if !bannerFirst {
+        #expect(session.items(now: 1).first?.title == nil)
+        session.ingest([item], now: 2, mode: mode)
+      }
+      session.ingest([item], now: 3, mode: mode)
+      session.ingest(log, appName: "Mail", now: 18, mode: mode)
+      let values = session.items(now: 18)
+      #expect(session.total == (mode == .off ? 0 : 1))
+      #expect(values.count == session.total)
+      #expect(values.first?.app == (mode == .apps || mode == .preview ? "Mail" : nil))
+      #expect(values.first?.title == (mode == .preview ? "Subject" : nil))
+      #expect(values.first?.summary == (mode == .preview ? "OTP [REDACTED]" : nil))
+      if mode != .off { #expect(values.first?.age_seconds == (bannerFirst ? 18 : 17)) }
+      session.update(visible: true, mode: .off)
+      #expect(session.total == 0 && session.items(now: 20).isEmpty)
+      session.ingest(log, appName: "Mail", now: 21, mode: .count)
+      #expect(session.total == 1)
+      session.update(visible: false, mode: .count)
+      session.ingest(log, appName: "Mail", now: 22, mode: .preview)
+      #expect(session.total == 1 && session.items(now: 22).first?.title == nil)
+    }
+  }
+
+  @Test func coalescingIsOneToOneAndTimeLimited() {
+    var session = NotificationSession()
+    let a = NotificationDelivery(bundleID: "com.apple.mail", uuid: "00000001")
+    let b = NotificationDelivery(bundleID: "com.apple.mail", uuid: "00000002")
+    session.ingest(a, appName: "Mail", now: 0, mode: .preview)
+    session.ingest(b, appName: "Mail", now: 0.3, mode: .preview)
+    let mail = NotificationBanner(
+      item: SystemNotificationItem(app: "Mail", title: "First", summary: nil))
+    let second = NotificationBanner(
+      item: SystemNotificationItem(app: "Mail", title: "Second", summary: nil))
+    let other = NotificationBanner(
+      item: SystemNotificationItem(app: "Messages", title: "Hello", summary: nil))
+    session.ingest([mail, second, other], now: 1, mode: .preview)
+    #expect(session.total == 3)
+    #expect(Set(session.items(now: 2).compactMap(\.title)) == ["First", "Second", "Hello"])
+    session.ingest([], now: 2, mode: .preview)
+    session.ingest([mail], now: 3, mode: .preview)
+    #expect(session.total == 4)
+    let c = NotificationDelivery(bundleID: "com.apple.mail", uuid: "00000003")
+    session.ingest(c, appName: "Mail", now: 6.1, mode: .preview)
+    #expect(session.total == 5)
+    session.update(visible: true, mode: .count)
+    #expect(
+      session.items(now: 7).allSatisfy { $0.app == nil && $0.title == nil && $0.summary == nil })
+  }
+}
+
+extension PromptTests {
+  @Test func notificationIdentifiersBridgeLocalizedNames() throws {
+    let nodes = [
+      PromptNode(role: "AXWindow"),
+      PromptNode(
+        role: "AXGroup", parent: 0, subrole: "AXNotificationCenterBanner",
+        label: "脚本编辑器 Test, Example", identity: "05F68FB1-1111-2222-3333-444444444444"),
+      PromptNode(role: "AXStaticText", parent: 1, label: "Test"),
+      PromptNode(role: "AXStaticText", parent: 1, label: "Example"),
+    ]
+    let cards = NotificationBanners.parse(nodes, knownApps: ["script editor"])
+    #expect(cards.first?.item.app == nil)
+    let delivery = try #require(
+      NotificationDelivery.parse(
+        #"Presenting <NotificationRecord app:"com.apple.ScriptEditor2" ident:"<private>" uuid:"05F68FB1">"#
+      ))
+    for first in [true, false] {
+      var session = NotificationSession()
+      if first { session.ingest(cards, now: 1, mode: .preview) }
+      session.ingest(delivery, appName: "Script Editor", now: 2, mode: .preview)
+      session.ingest(cards, now: 3, mode: .preview)
+      #expect(session.total == 1)
+      let item = try #require(session.items(now: 4).first)
+      #expect(item.app == "Script Editor" && item.title == "Test" && item.summary == "Example")
+      #expect(
+        !String(decoding: try encode(item), as: UTF8.self).lowercased().contains(delivery.uuid))
+    }
   }
 }

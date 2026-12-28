@@ -580,6 +580,8 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     do { try curtain.refreshDisplays() } catch { alert(CurtainError.wrap(error).message) }
   }
   func applicationWillTerminate(_ notification: Notification) {
+    notificationMonitor.stop()
+    notifications.removeAll()
     NotificationCenter.default.removeObserver(self)
     DistributedNotificationCenter.default().removeObserver(self)
     NSWorkspace.shared.notificationCenter.removeObserver(self)

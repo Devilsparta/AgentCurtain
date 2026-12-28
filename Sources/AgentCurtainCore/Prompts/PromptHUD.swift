@@ -8,14 +8,17 @@ public struct PromptHUD: Equatable {
   let summary: String?
   let badge: String?
 
-  public init?(_ prompts: [BlockingPrompt], settings: CurtainConfig) {
+  public init?(
+    _ prompts: [BlockingPrompt], settings: CurtainConfig,
+    chinese: Bool = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+  ) {
     guard settings.prompt_hud_mode != .off,
       let first = prompts.max(by: { $0.waiting_seconds < $1.waiting_seconds })
     else { return nil }
     style = settings.prompt_hud_style
     position = settings.prompt_hud_position
     let seconds = first.waiting_seconds
-    timer = String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    timer = (chinese ? "等待 " : "Wait ") + String(format: "%02d:%02d", seconds / 60, seconds % 60)
     let plural = prompts.count == 1 ? "" : "s"
     if settings.prompt_hud_mode == .apps {
       let names = prompts.map { PromptText.sanitize($0.app ?? "Application") }
@@ -170,16 +173,25 @@ public final class PromptHUDView: NSView {
     bar.frame = CGRect(x: 0, y: 0, width: 3, height: h)
     dot.frame = CGRect(x: 18, y: h - 32, width: 9, height: 9)
     let left: CGFloat = mono ? 18 : 37
-    headline.frame = CGRect(x: left, y: h - 39, width: w - left - 103, height: 22)
-    timer.frame = CGRect(x: w - 100, y: h - 39, width: 82, height: 22)
-    timer.font = .monospacedSystemFont(ofSize: 16, weight: .medium)
-    timer.textColor = rgb(0xFDE68A)
+    timer.font =
+      mono
+      ? .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+      : .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+    timer.textColor = rgb(0xFDE68A, 0.78)
     timer.stringValue = model.timer
     headline.font =
       mono
       ? .monospacedSystemFont(ofSize: 15, weight: .semibold)
       : .systemFont(ofSize: 17, weight: .semibold)
     headline.stringValue = model.title
+    let timerSize = timer.intrinsicContentSize
+    let timerWidth = max(80, ceil(timerSize.width) + 4)
+    let timerX = w - 18 - timerWidth
+    headline.frame = CGRect(x: left, y: h - 39, width: timerX - 10 - left, height: 22)
+    let baseline = headline.frame.maxY - headline.firstBaselineOffsetFromTop
+    timer.frame = CGRect(
+      x: timerX, y: baseline + timer.firstBaselineOffsetFromTop - timerSize.height,
+      width: timerWidth, height: timerSize.height)
     hint.frame = CGRect(x: left, y: 12, width: w - left - 18, height: 19)
     hint.font = mono ? .monospacedSystemFont(ofSize: 12, weight: .regular) : .systemFont(ofSize: 13)
     hint.textColor = rgb(0xE3E5EB)

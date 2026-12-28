@@ -49,13 +49,18 @@ private func onScreenWindows(_ apps: [pid_t: App]) -> [PromptWindow] {
 
 struct AXReader {
   let deadline: UInt64
+  let callTimeout: Float
   init(deepAgent: Bool = false) {
-    deadline = Lid.uptime + (deepAgent ? 45_000_000 : 25_000_000)
+    self.init(budgetNanos: deepAgent ? 45_000_000 : 25_000_000, callTimeout: 0.004)
+  }
+  init(budgetNanos: UInt64, callTimeout: Float) {
+    deadline = Lid.uptime + budgetNanos
+    self.callTimeout = callTimeout
   }
   func budget(_ element: AXUIElement) -> Bool {
     let now = Lid.uptime
     guard now + 250_000 < deadline else { return false }
-    let timeout = min(Float(deadline - now) / 1_000_000_000, 0.004)
+    let timeout = min(Float(deadline - now) / 1_000_000_000, callTimeout)
     return AXUIElementSetMessagingTimeout(element, timeout) == .success
   }
   func children(_ element: AXUIElement, _ key: String, limit: Int) -> [AXUIElement] {
