@@ -10,6 +10,21 @@ https://github.com/user-attachments/assets/9a07ac83-cae5-44e8-a87f-ff73c0c93d20
 
 **New here?** Follow the [installation guide](docs/USER_GUIDE.md#install), then choose **Preview for 4 seconds** in the menu bar. The preview returns you directly to your desktop.
 
+## v0.5.1 preview · Two separate alerts
+
+The amber prompt alert defaults to the top right. The blue notification count defaults to the top left. Each menu has its own privacy and position settings. If both alerts need the same space, the notification moves. Neither accepts clicks.
+
+While the curtain is active, AgentCurtain checks visible controls and reads bounded local session data for Claude Code, Codex and Antigravity. It polls visible Notification Center banners through Accessibility. Brief banners or apps with incomplete Accessibility data can be missed. It keeps up to 50 recent notifications in memory and clears them when the curtain closes.
+
+Both alerts default to counts only. Use `apps` to include app names or `preview` for sanitized text. These choices also affect CLI status. Redaction can miss private details, so keep counts only on shared screens.
+
+```bash
+agent-curtain prompt-hud mode apps
+agent-curtain notifications mode count
+agent-curtain notifications position top-left
+agent-curtain notifications --json
+```
+
 ## New in v0.5.0 · Waiting prompts and closed-lid sessions
 
 **Prompt Alerts (HUD)** shows the number of waiting prompts and the oldest wait in the top-right corner. Press Esc or ⌃⌘L to lock the Mac, then unlock to review. The overlay accepts no input. Choose Frosted Pill, Mono Ribbon or Warm Ambient. Detailed mode exposes the app and a sanitized summary to anyone nearby.

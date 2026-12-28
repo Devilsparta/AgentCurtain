@@ -10,6 +10,21 @@ https://github.com/user-attachments/assets/06eb8b37-b905-439d-9f11-ae3db4bcf26f
 
 **第一次用？** 跟着[图文指南](docs/USER_GUIDE.zh-CN.md#install)安装，再从菜单栏选「预览 4 秒」。预览结束直接回到桌面。
 
+## v0.5.1 预览版 · 两个独立提醒栏
+
+琥珀色阻塞提醒默认在右上角，天蓝色系统通知默认在左上角。两个菜单可分别设置隐私级别和位置。若空间冲突，系统通知会自动避让。两个提醒栏均不可点击。
+
+幕布显示期间，AgentCurtain 会检查可见控件，并限量读取 Claude Code、Codex 和 Antigravity 的本地会话数据。系统通知通过辅助功能轮询可见横幅，短暂显示或未提供完整辅助功能信息的通知可能漏检。仅在内存中保留最近 50 条通知，关闭幕布后立即清空。
+
+两个提醒栏默认只显示数量。`apps` 模式会显示应用名，`preview` 模式会显示脱敏摘要，命令行状态也遵循相同设置。脱敏可能遗漏隐私信息，共享屏幕时建议只显示数量。
+
+```bash
+agent-curtain prompt-hud mode apps
+agent-curtain notifications mode count
+agent-curtain notifications position top-left
+agent-curtain notifications --json
+```
+
 ## v0.5.0 · 查看等待中的操作，按次设置合盖保护
 
 **阻塞弹窗提醒 (HUD)** 默认在右上角显示数量和最久等待时间。要查看原弹窗，请按 Esc 或 ⌃⌘L 锁定 Mac，解锁后再操作。提醒层无法点击。可选磨砂胶囊、仪器光带、微光氛围三种样式。详细模式会显示应用名和脱敏摘要，旁人也能看到。

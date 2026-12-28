@@ -16,9 +16,11 @@ public struct Arguments {
       status | doctor
       hotkey status | enable | restore     app shortcuts only (⌃⌘L)
       exec [--curtain] [--keep-curtain] [--json] -- COMMAND [ARG...]
-      prompt-hud [mode redacted|detailed|off]
+      prompt-hud [mode redacted|count|apps|detailed|preview|off]
       prompt-hud style pill|mono|ambient|a|b|c
       prompt-hud position top-right|top-center|top-left|bottom-left
+      notifications [mode count|redacted|apps|preview|detailed|off]
+      notifications position top-left|top-center|top-right|bottom-left
       power lid [off|curtain|always|1h|2h|4h]
       power lid install-helper|uninstall-helper|manual-commands
       --help | --version
@@ -65,11 +67,24 @@ public struct Arguments {
       "off", "toggle",
       "hotkey status", "hotkey enable", "hotkey restore":
       allowed = []
+    case "notifications":
+      if let key = flags.popFirst() {
+        guard let value = flags.popFirst() else { throw usage("Missing notification HUD value.") }
+        switch key {
+        case "mode":
+          change = NotificationHUDMode(argument: value).map(PreferenceChange.notificationMode)
+        case "position":
+          change = PromptHUDPosition(rawValue: value).map(PreferenceChange.notificationPosition)
+        default: break
+        }
+        guard change != nil else { throw usage("Invalid notification HUD setting.") }
+      }
+      allowed = []
     case "prompt-hud":
       if let key = flags.popFirst() {
         guard let value = flags.popFirst() else { throw usage("Missing HUD value.") }
         switch key {
-        case "mode": change = PromptHUDMode(rawValue: value).map(PreferenceChange.hudMode)
+        case "mode": change = PromptHUDMode(argument: value).map(PreferenceChange.hudMode)
         case "style": change = PromptHUDStyle(argument: value).map(PreferenceChange.hudStyle)
         case "position":
           change = PromptHUDPosition(rawValue: value).map(PreferenceChange.hudPosition)

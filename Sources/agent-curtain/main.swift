@@ -76,7 +76,7 @@ do {
     }
   case "status": try printResult(readStatus(), args: args)
   case "doctor": try printResult(Doctor(readStatus(), installed: findApp() != nil), args: args)
-  case "speed", "fps", "power", "power guard", "prompt-hud", "power lid":
+  case "speed", "fps", "power", "power guard", "prompt-hud", "notifications", "power lid":
     if let action = args.lidAction {
       if action == .manual {
         if args.json {

@@ -17,10 +17,15 @@ public struct PromptHUD: Equatable {
     let seconds = first.waiting_seconds
     timer = String(format: "%02d:%02d", seconds / 60, seconds % 60)
     let plural = prompts.count == 1 ? "" : "s"
-    if settings.prompt_hud_mode == .detailed {
-      let app = first.app ?? "Application"
+    if settings.prompt_hud_mode == .apps {
+      let names = prompts.map { PromptText.sanitize($0.app ?? "Application") }
+      title = names.count == 1 ? names[0] + " · Waiting" : HUDAppCounts.format(names)
+      summary = nil
+      badge = nil
+    } else if settings.prompt_hud_mode == .detailed {
+      let app = PromptText.sanitize(first.app ?? "Application")
       title = style == .mono ? "WAIT · " + app.uppercased() : app
-      summary = first.summary ?? "Waiting for review"
+      summary = PromptText.sanitize(first.summary ?? "Waiting for review")
       badge = prompts.count > 1 ? "+\(prompts.count - 1) more waiting" : nil
     } else {
       title =
@@ -34,7 +39,7 @@ public struct PromptHUD: Equatable {
 
   public func frame(in bounds: CGRect, topInset: CGFloat = 0) -> CGRect {
     let safeWidth = bounds.width - 56 - (position == .bottomLeft ? 204 : 0)
-    let width = min(summary == nil ? 372 : 466, max(0, safeWidth))
+    let width = min(summary == nil && title.count < 27 ? 372 : 466, max(0, safeWidth))
     let height: CGFloat = summary == nil ? 78 : 164
     let x: CGFloat
     switch position {
@@ -145,7 +150,7 @@ public final class PromptHUDView: NSView {
       bar.backgroundColor = rgb(0xF59E0B).cgColor
       dot.isHidden = mono
       dot.cornerRadius = 4.5
-      dot.backgroundColor = rgb(0xFBBF24).cgColor
+      dot.backgroundColor = rgb(0xF59E0B).cgColor
       dot.shadowColor = dot.backgroundColor
       dot.shadowRadius = 6
       dot.shadowOffset = .zero

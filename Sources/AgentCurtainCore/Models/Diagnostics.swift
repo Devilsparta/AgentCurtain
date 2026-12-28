@@ -30,6 +30,10 @@ public struct StatusReport: Encodable {
   public let prompt_hud_mode: PromptHUDMode
   public let prompt_hud_style: PromptHUDStyle
   public let prompt_hud_position: PromptHUDPosition
+  public let notification_hud_mode: NotificationHUDMode
+  public let notification_hud_position: PromptHUDPosition
+  public let system_notification_count: Int
+  public let system_notifications: [SystemNotificationItem]
   public let blocking_prompt_detected: Bool
   public let blocking_prompt_count: Int
   @NullableInt public private(set) var blocking_prompt_oldest_seconds: Int?
@@ -105,6 +109,14 @@ public struct StatusReport: Encodable {
     prompt_hud_mode = settings.prompt_hud_mode
     prompt_hud_style = settings.prompt_hud_style
     prompt_hud_position = settings.prompt_hud_position
+    notification_hud_mode = settings.notification_hud_mode
+    notification_hud_position = settings.notification_hud_position
+    system_notifications =
+      curtain_visible && !lock_pending
+      ? (reply?.system_notifications ?? []).map { $0.filtered(settings.notification_hud_mode) } : []
+    system_notification_count =
+      system_notifications.isEmpty
+      ? 0 : max(system_notifications.count, reply?.system_notification_count ?? 0)
     blocking_prompts =
       curtain_visible && !lock_pending
       ? (reply?.prompts ?? []).map { $0.filtered(settings.prompt_hud_mode) } : []

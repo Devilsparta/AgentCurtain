@@ -28,7 +28,7 @@ public enum Lid {
   public static let stateFile = directory + "/lease-state.json"
   public static let app = "/Applications/AgentCurtain.app"
   public static let executable = app + "/Contents/MacOS/AgentCurtain"
-  public static let version = "0.5.0"
+  public static let version = "0.5.1"
   public static var uptime: UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
 
   public static func property(_ key: String) -> Bool? {

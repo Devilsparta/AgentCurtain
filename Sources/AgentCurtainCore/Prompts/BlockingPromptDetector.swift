@@ -1,6 +1,11 @@
 import Foundation
 
-public enum PromptHUDMode: String, Codable, CaseIterable { case redacted, detailed, off }
+public enum PromptHUDMode: String, Codable, CaseIterable {
+  case redacted, apps, detailed, off
+  public init?(argument: String) {
+    self.init(rawValue: ["count": "redacted", "preview": "detailed"][argument] ?? argument)
+  }
+}
 public enum PromptHUDStyle: String, Codable, CaseIterable {
   case pill, mono, ambient
   public init?(argument: String) {
@@ -21,8 +26,10 @@ public struct BlockingPrompt: Codable, Equatable {
   public let summary: String?
 
   public func filtered(_ mode: PromptHUDMode) -> Self {
-    guard mode != .detailed else { return self }
-    return Self(app: nil, kind: kind, waiting_seconds: waiting_seconds, summary: nil)
+    Self(
+      app: mode == .detailed || mode == .apps ? app.map(PromptText.sanitize) : nil,
+      kind: kind, waiting_seconds: waiting_seconds,
+      summary: mode == .detailed ? summary.map(PromptText.sanitize) : nil)
   }
 }
 
@@ -31,6 +38,28 @@ public enum PromptText {
     pattern:
       #"(?i)Bearer\s+\S+|(?:api[_-]?key|token|password|secret)\s*[:=]\s*(?:Bearer\s+)?\S+|sk-[a-z0-9_-]{12,}|gh[pousr]_[a-z0-9]{16,}|AIza[0-9a-z_-]{20,}"#
   )
+  private static let verification = try! NSRegularExpression(
+    pattern:
+      #"(?i)(验证码|校验码|动态码|verification\s*code|passcode|otp|auth\s*code|security\s*code)([^\d]{0,12})\d{4,8}(?!\d)"#
+  )
+  private static let preceding = try! NSRegularExpression(
+    pattern:
+      #"(?i)(?<!\d)\d{4,8}(?!\d)(?=.{0,12}(?:验证码|校验码|动态码|verification\s*code|otp|passcode|auth\s*code|security\s*code))"#
+  )
+  private static let codeLabel = try! NSRegularExpression(
+    pattern: #"(?i)验证码|校验码|动态码|verification\s*code|passcode|otp|auth\s*code|security\s*code"#)
+  private static let digits = try! NSRegularExpression(pattern: #"(?<!\d)\d{4,8}(?!\d)"#)
+
+  // Notification Center may put the verification label and the code in different AX fields.
+  static func sanitize(_ raw: String, adjacentTo other: String?) -> String {
+    let text = sanitize(raw)
+    guard let other,
+      codeLabel.firstMatch(in: other, range: NSRange(other.startIndex..., in: other)) != nil
+    else { return text }
+    return digits.stringByReplacingMatches(
+      in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "[REDACTED]")
+  }
+
   public static func sanitize(_ raw: String) -> String {
     let normalized = raw.unicodeScalars.filter {
       $0.properties.isWhitespace || !CharacterSet.controlCharacters.contains($0)
@@ -40,7 +69,12 @@ public enum PromptText {
     let result = secrets.stringByReplacingMatches(
       in: line, range: NSRange(line.startIndex..., in: line),
       withTemplate: "[REDACTED]")
-    return String(result.prefix(140))
+    let masked = verification.stringByReplacingMatches(
+      in: result, range: NSRange(result.startIndex..., in: result), withTemplate: "$1$2[REDACTED]")
+    return String(
+      preceding.stringByReplacingMatches(
+        in: masked, range: NSRange(masked.startIndex..., in: masked), withTemplate: "[REDACTED]"
+      ).prefix(140))
   }
 }
 
@@ -105,11 +139,27 @@ struct BlockingPromptDetector {
   static let stallThresholdSeconds = 4.0
   private static let positive: Set<String> = [
     "allow", "approve", "run", "accept", "continue", "confirm", "trust", "允许", "批准", "同意", "运行",
-    "继续", "确认",
+    "继续", "确认", "allow once", "allow for this session", "always allow", "run command",
+    "execute", "proceed", "yes", "允许一次", "本次会话允许", "始终允许", "允许执行", "运行命令", "执行", "接受",
   ]
   private static let negative: Set<String> = [
+    "decline", "abort", "no", "中止", "不运行", "不允许",
     "deny", "reject", "cancel", "skip", "block", "dismiss", "拒绝", "取消", "跳过", "阻止",
   ]
+  static func normalizeButtonLabel(_ raw: String) -> String {
+    let suffix = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "⌘⌥⌃⇧⏎↵⎋"))
+    return raw.lowercased().trimmingCharacters(in: suffix).replacingOccurrences(
+      of: #"\([^()]{1,32}\)$|（[^（）]{1,32}）$"#,
+      with: "", options: .regularExpression
+    ).trimmingCharacters(in: suffix)
+  }
+
+  private static func normalizedApp(_ name: String) -> String {
+    let name = name.lowercased()
+    for host in ["antigravity", "claude", "codex"] where name.contains(host) { return host }
+    return name.contains("chatgpt") ? "codex" : name.trimmingCharacters(in: .whitespaces)
+  }
+
   private let baseline: Set<UInt32>
   private let ownPID: Int32
   private var firstSeen = [String: TimeInterval]()
@@ -122,12 +172,13 @@ struct BlockingPromptDetector {
 
   mutating func detect(
     windows: [PromptWindow], trees: [PromptTree], now: TimeInterval,
-    initial: Bool = false, mode: PromptHUDMode
+    initial: Bool = false, mode: PromptHUDMode, external: [AgentWaitingScanner.Candidate] = []
   ) -> [BlockingPrompt] {
     var next = [String: TimeInterval]()
     var results = [BlockingPrompt]()
     var systemIDs = Set<UInt32>()
     var seenModals = Set<String>()
+    var cardApps = Set<String>()
     func add(
       _ window: PromptWindow, _ key: String, _ kind: String, _ app: String, _ text: String,
       delayed: Bool
@@ -138,9 +189,12 @@ struct BlockingPromptDetector {
       next[id] = start
       let elapsed = max(0, now - start)
       guard !delayed || elapsed >= Self.stallThresholdSeconds else { return }
+      if kind == "approval_card" || kind == "question_card" {
+        cardApps.insert(Self.normalizedApp(app))
+      }
       results.append(
         BlockingPrompt(
-          app: mode == .detailed ? PromptText.sanitize(app) : nil, kind: kind,
+          app: mode == .detailed || mode == .apps ? PromptText.sanitize(app) : nil, kind: kind,
           waiting_seconds: Int(elapsed),
           summary: mode == .detailed ? PromptText.sanitize(text) : nil))
     }
@@ -168,15 +222,19 @@ struct BlockingPromptDetector {
       var controls = [Int: [String]]()
       var descriptions = [Int: String]()
       for node in nodes {
-        let label = node.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard node.role == "AXStaticText" || (node.role == "AXButton" && node.enabled) else {
+          continue
+        }
+        let label = node.role == "AXButton" ? Self.normalizeButtonLabel(node.label) : node.label
         let action =
           node.role == "AXButton" && node.enabled
-          && (Self.positive.contains(label) || Self.negative.contains(label))
+          && (Self.positive.contains(label) || Self.negative.contains(label)
+            || ["submit", "提交"].contains(label))
         guard action || (node.role == "AXStaticText" && !label.isEmpty) else { continue }
         // Web views often wrap each button separately. Walk up to the nearest
         // shared action group, never pooling controls across the entire web area.
         var ancestor = node.parent
-        for _ in 0..<3 {
+        for _ in 0..<5 {
           guard let parent = ancestor, nodes.indices.contains(parent),
             [
               "AXGroup", "AXToolbar", "AXSplitGroup", "AXLayoutArea", "AXGenericElement",
@@ -193,8 +251,14 @@ struct BlockingPromptDetector {
       }
       var covered = Set<Int>()
       for index in controls.keys.sorted(by: >) {
-        guard !covered.contains(index), let labels = controls[index],
-          !Self.positive.isDisjoint(with: labels), !Self.negative.isDisjoint(with: labels)
+        guard !covered.contains(index), let labels = controls[index] else { continue }
+        let question =
+          labels.contains { $0 == "submit" || $0 == "提交" }
+          && labels.contains { $0 == "skip" || $0 == "跳过" }
+        guard
+          question
+            || (!Self.positive.isDisjoint(with: labels)
+              && !Self.negative.isDisjoint(with: labels))
         else { continue }
         var ancestor = nodes[index].parent
         while let parent = ancestor, nodes.indices.contains(parent), covered.insert(parent).inserted
@@ -205,10 +269,15 @@ struct BlockingPromptDetector {
         let label = group.label + " " + (descriptions[index] ?? "")
         let key = "\(index):\(group.identity):\(label.hashValue):\(labels)"
         add(
-          w, key, "approval_card", w.owner,
-          label.trimmingCharacters(in: .whitespaces).isEmpty ? "Approval requested" : label,
+          w, key, question ? "question_card" : "approval_card", w.owner,
+          label.trimmingCharacters(in: .whitespaces).isEmpty
+            ? (question ? "Answer requested" : "Approval requested") : label,
           delayed: true)
       }
+    }
+    for waiting in external where !cardApps.contains(Self.normalizedApp(waiting.app)) {
+      let window = PromptWindow(id: 0, pid: 0, owner: waiting.app)
+      add(window, waiting.id, waiting.kind, waiting.app, waiting.summary, delayed: false)
     }
     baselineModals.formIntersection(seenModals)
     firstSeen = next

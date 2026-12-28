@@ -7,6 +7,8 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
   ]
   private let displays = Displays()
   private let monitor = PromptMonitor()
+  private let notificationMonitor = SystemNotificationMonitor()
+  private var notifications = [SystemNotificationItem]()
   private let lidClient = LidClient()
   private var prompts = [BlockingPrompt]()
   private var gpuPaused = false
@@ -37,6 +39,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             var reply = self.curtain.handle(request)
             self.update()
             reply.prompts = self.prompts
+            reply.setNotifications(self.notifications, total: self.notificationMonitor.totalCount)
             reply.lid = self.lidClient.status
             reply.clamshell = self.closed
             reply.gpuPaused = self.gpuPaused
@@ -188,8 +191,14 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       mode: suspended ? .off : curtain.lidMode, guardPercent: settings.low_battery_guard_percent)
     prompts = monitor.update(
       visible: visible, suspended: suspended || gpuPaused, mode: settings.prompt_hud_mode)
+    notifications = notificationMonitor.update(
+      visible: visible, suspended: suspended || gpuPaused, mode: settings.notification_hud_mode)
+    let prompt = PromptHUD(prompts, settings: settings)
     displays.updateSurface(
-      paused: gpuPaused, hud: PromptHUD(prompts, settings: settings),
+      paused: gpuPaused, hud: prompt,
+      notifications: SystemNotificationHUD(
+        notifications, settings: settings, avoiding: prompt?.position,
+        totalCount: notificationMonitor.totalCount),
       preview: curtain.mode == .preview)
   }
 
@@ -301,6 +310,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let hud = submenu(tr("Prompt Alerts (HUD)", "阻塞弹窗提醒 (HUD)"), in: menu)
     for (mode, title) in [
       (PromptHUDMode.redacted, tr("Redacted Count Only (Default)", "仅显示数量（默认）")),
+      (.apps, tr("Apps & Count", "应用与数量")),
       (.detailed, tr("Detailed App & Summary (Read-Only)", "应用与摘要（只读）")),
       (.off, tr("Off", "关闭提醒")),
     ] { option(hud, title, .hudMode(mode), settings.prompt_hud_mode == mode) }
@@ -317,6 +327,25 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
       (.topLeft, tr("Top Left", "左上")),
       (.bottomLeft, tr("Bottom Left", "左下")),
     ] { option(hud, title, .hudPosition(position), settings.prompt_hud_position == position) }
+
+    let alerts = submenu(tr("System Notifications (HUD)", "系统通知栏 (HUD)"), in: menu)
+    for (mode, title) in [
+      (NotificationHUDMode.count, tr("Count Only (Default)", "仅显示数量（默认）")),
+      (.apps, tr("Apps & Count", "应用与数量")),
+      (.preview, tr("Content Preview (Sanitized)", "内容摘要（脱敏只读）")),
+      (.off, tr("Off", "关闭通知栏")),
+    ] { option(alerts, title, .notificationMode(mode), settings.notification_hud_mode == mode) }
+    alerts.addItem(.separator())
+    for (position, title) in [
+      (PromptHUDPosition.topLeft, tr("Top Left (Default)", "左上（默认）")),
+      (.topCenter, tr("Top Center", "顶部居中")),
+      (.topRight, tr("Top Right", "右上")),
+      (.bottomLeft, tr("Bottom Left", "左下")),
+    ] {
+      option(
+        alerts, title, .notificationPosition(position),
+        settings.notification_hud_position == position)
+    }
 
     let lid = submenu(tr("Closed-Lid Protection", "合盖防休眠"), in: menu)
     for (mode, title) in [

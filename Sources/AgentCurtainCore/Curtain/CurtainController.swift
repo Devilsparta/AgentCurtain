@@ -72,6 +72,20 @@ public struct Request: Codable {
 
 public struct Reply: Codable {
   public var prompts: [BlockingPrompt]?
+  public private(set) var notification_hud_mode: NotificationHUDMode?
+  public private(set) var notification_hud_position: PromptHUDPosition?
+  public private(set) var system_notification_count: Int?
+  public private(set) var system_notifications: [SystemNotificationItem]?
+
+  public mutating func setNotifications(_ items: [SystemNotificationItem], total: Int? = nil) {
+    let privacy = settings?.notification_hud_mode ?? .count
+    notification_hud_mode = privacy
+    notification_hud_position = settings?.notification_hud_position ?? .topLeft
+    system_notifications =
+      mode == .hidden || lockExit != nil ? [] : items.map { $0.filtered(privacy) }
+    system_notification_count =
+      system_notifications?.isEmpty == false ? max(items.count, total ?? 0) : 0
+  }
   public var lid: LeaseStatus?
   public var gpuPaused: Bool?
   public var clamshell: Bool?
@@ -105,6 +119,7 @@ public struct Reply: Codable {
     self.awakeActive = awakeActive
     self.activeTheme = activeTheme
     self.lockExit = lockExit
+    setNotifications([])
   }
 }
 
@@ -445,7 +460,7 @@ public final class CurtainController {
     try hotkeys.store.save(settings)
     preference = settings
     switch change {
-    case .hudMode, .hudStyle, .hudPosition, .lid: break
+    case .hudMode, .hudStyle, .hudPosition, .notificationMode, .notificationPosition, .lid: break
     case .speed, .fps: refreshPlayback()
     case .power:
       powerDeadline = nil

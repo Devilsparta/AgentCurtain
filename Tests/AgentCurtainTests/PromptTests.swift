@@ -1,4 +1,5 @@
 import AppKit
+import SQLite3
 import Testing
 
 @testable import AgentCurtainCore
@@ -155,7 +156,7 @@ struct PromptTests {
     let json = String(decoding: try encode(report), as: UTF8.self)
     #expect(report.blocking_prompt_detected && report.blocking_prompt_count == 1)
     #expect(report.blocking_prompt_oldest_seconds == 88)
-    #expect(json.contains("PrivateApp") == (mode == .detailed))
+    #expect(json.contains("PrivateApp") == (mode == .detailed || mode == .apps))
     #expect(json.contains("PrivateData") == (mode == .detailed))
     let hud = PromptHUD([finding, finding], settings: f.store.config)
     #expect((hud == nil) == (mode == .off))
@@ -240,5 +241,369 @@ struct PromptTests {
     #expect(saved.prompt_hud_mode == .detailed && saved.prompt_hud_position == .bottomLeft)
     #expect(saved.prompt_hud_style == .ambient && saved.closed_lid_mode == .twoHours)
     #expect(f.desktop.covers == 1)
+  }
+}
+
+extension PromptTests {
+  @Test func hudAliasesAndLegacyConfiguration() throws {
+    let config = try decode(CurtainConfig.self, Data(#"{"prompt_hud_mode":"detailed"}"#.utf8))
+    #expect(config.notification_hud_mode == .count && config.notification_hud_position == .topLeft)
+    #expect(config.prompt_hud_mode == .detailed && config.prompt_hud_position == .topRight)
+    #expect(try Arguments(["notifications", "--json"]).change == nil)
+    for (name, mode) in [
+      ("count", PromptHUDMode.redacted), ("preview", .detailed), ("apps", .apps),
+    ] {
+      #expect(try Arguments(["prompt-hud", "mode", name]).change == .hudMode(mode))
+    }
+    for mode in NotificationHUDMode.allCases {
+      #expect(
+        try Arguments(["notifications", "mode", mode.rawValue]).change == .notificationMode(mode))
+    }
+    for (alias, mode) in [("redacted", NotificationHUDMode.count), ("detailed", .preview)] {
+      #expect(try Arguments(["notifications", "mode", alias]).change == .notificationMode(mode))
+    }
+    for pos in PromptHUDPosition.allCases {
+      #expect(
+        try Arguments(["notifications", "position", pos.rawValue]).change
+          == .notificationPosition(pos))
+    }
+    for flags in [
+      ["mode"], ["style", "pill"], ["mode", "invalid"], ["position", "bottom-right"],
+    ] {
+      #expect(throws: CurtainError.self) { try Arguments(["notifications"] + flags) }
+    }
+    let f = Fixture()
+    _ = f.controller.handle(Request(.show))
+    for change in [PreferenceChange.notificationMode(.apps), .notificationPosition(.bottomLeft)] {
+      let reply = f.controller.handle(Request(.configure, change: change))
+      #expect(reply.error == nil)
+    }
+    let saved = try decode(CurtainConfig.self, encode(f.store.config))
+    #expect(saved.notification_hud_mode == .apps && saved.notification_hud_position == .bottomLeft)
+    #expect(f.desktop.covers == 1)
+  }
+
+  @Test func verificationSecrets() {
+    #expect(PromptText.sanitize("验证码 482910，5分钟内有效") == "验证码 [REDACTED]，5分钟内有效")
+    for line in [
+      "校验码：1234", "动态码 12345678", "Verification Code: 123456",
+      "123456 is your OTP", "Passcode 12345", "123456 是您的验证码", "auth code=1234",
+      "Security code is 12345678",
+    ] {
+      #expect(PromptText.sanitize(line).contains("[REDACTED]"))
+      #expect(!PromptText.sanitize(line).contains("1234"))
+    }
+    #expect(PromptText.sanitize("build 12345") == "build 12345")
+    #expect(
+      SystemNotificationItem(app: "Mail", title: "验证码", summary: "123456").summary == "[REDACTED]")
+  }
+
+  @Test func wrappedControlsAndExternalDeduplication() {
+    for (label, expected) in [
+      ("Run ⌘⏎", "run"), (" Allow (Enter) ", "allow"), ("Reject (Esc)", "reject"),
+    ] {
+      #expect(BlockingPromptDetector.normalizeButtonLabel(label) == expected)
+    }
+    for (yes, no, kind) in [
+      ("Run ⌘⏎", "Reject (Esc)", "approval_card"),
+      ("Allow (Enter)", "Decline", "approval_card"), ("允许执行", "不允许", "approval_card"),
+      ("提交", "跳过", "question_card"), ("Submit", "Skip", "question_card"),
+    ] {
+      var tree = card(yes, no)
+      tree.nodes.insert(
+        contentsOf: [
+          PromptNode(role: "AXGenericElement", parent: 0), PromptNode(role: "AXSection", parent: 1),
+          PromptNode(role: "AXLayoutArea", parent: 2), PromptNode(role: "AXSplitGroup", parent: 3),
+          PromptNode(role: "AXToolbar", parent: 0),
+        ], at: 1)
+      tree.nodes[6].parent = 4
+      tree.nodes[7].parent = 5
+      for mode in PromptHUDMode.allCases {
+        var detector = BlockingPromptDetector(baseline: [], ownPID: 999)
+        let external = AgentWaitingScanner.Candidate(
+          id: "codex:123", app: "ChatGPT", summary: "Private")
+        let first = detector.detect(
+          windows: [], trees: [tree], now: 0, mode: mode, external: [external])
+        #expect(first.map(\.kind) == ["agent_waiting"])
+        let result = detector.detect(
+          windows: [], trees: [tree], now: 4, mode: mode, external: [external])
+        #expect(result.map(\.kind) == [kind])
+        #expect((result.first?.app != nil) == (mode == .apps || mode == .detailed))
+        #expect((result.first?.summary != nil) == (mode == .detailed))
+      }
+    }
+    var settings = CurtainConfig()
+    settings.prompt_hud_mode = .apps
+    #expect(PromptHUD([finding], settings: settings)?.title == "PrivateApp · Waiting")
+    #expect(PromptHUD([finding, finding], settings: settings)?.title == "PrivateApp (2)")
+  }
+
+  private var messages: [SystemNotificationItem] {
+    ["WeChat", "Mail", "WeChat"].map {
+      SystemNotificationItem(app: $0, title: "PrivateTitle", summary: "验证码 482910")
+    }
+  }
+
+  @Test(arguments: NotificationHUDMode.allCases)
+  func notificationPrivacy(_ mode: NotificationHUDMode) throws {
+    let f = Fixture()
+    f.store.config.notification_hud_mode = mode
+    let config = f.store.config
+    var reply = f.controller.handle(Request(.show))
+    reply.setNotifications(messages)
+    let report = StatusReport(
+      session: f.desktop, permissions: f.desktop, store: f.store, reply: reply)
+    #expect(report.notification_hud_mode == mode && report.notification_hud_position == .topLeft)
+    #expect(
+      report.system_notification_count == 3
+        && report.system_notifications == reply.system_notifications)
+    for json in [try encode(report), try encode(reply)] {
+      let text = String(decoding: json, as: UTF8.self)
+      #expect(text.contains("WeChat") == (mode == .apps || mode == .preview))
+      #expect(text.contains("PrivateTitle") == (mode == .preview))
+      #expect(text.contains("[REDACTED]") == (mode == .preview))
+      #expect(!text.contains("482910"))
+    }
+    let hud = SystemNotificationHUD(messages, settings: config, chinese: false)
+    switch mode {
+    case .count:
+      #expect(hud?.title == "3 System Notifications")
+      #expect(SystemNotificationHUD(messages, settings: config, chinese: true)?.title == "3 条系统通知")
+    case .apps: #expect(hud?.title == "WeChat (2) · Mail (1)")
+    case .preview:
+      #expect(hud?.previews.count == 2 && hud?.badge == "+1 more")
+      #expect(hud?.previews.first == "WeChat · PrivateTitle — 验证码 [REDACTED]")
+    case .off: #expect(hud == nil)
+    }
+    if mode != .preview { #expect(hud?.previews.isEmpty != false) }
+    for var inactive in [
+      Reply(mode: .hidden, settings: config),
+      Reply(mode: .active, lockExit: .requested, settings: config),
+    ] {
+      inactive.setNotifications(messages)
+      #expect(inactive.system_notifications == [] && inactive.system_notification_count == 0)
+    }
+    f.desktop.state = .screenLocked
+    let locked = StatusReport(
+      session: f.desktop, permissions: f.desktop, store: f.store, reply: reply)
+    #expect(locked.system_notifications.isEmpty && locked.system_notification_count == 0)
+  }
+
+  @MainActor @Test func disjointHUDViews() throws {
+    let promptView = PromptHUDView(frame: .zero)
+    let notificationView = SystemNotificationHUDView(frame: .zero)
+    var settings = CurtainConfig()
+    settings.prompt_hud_mode = .detailed
+    settings.notification_hud_mode = .preview
+    for style in PromptHUDStyle.allCases {
+      settings.prompt_hud_style = style
+      for p in PromptHUDPosition.allCases {
+        settings.prompt_hud_position = p
+        let prompt = try #require(PromptHUD([finding], settings: settings))
+        for n in PromptHUDPosition.allCases {
+          settings.notification_hud_position = n
+          let hud = try #require(SystemNotificationHUD(messages, settings: settings, avoiding: p))
+          #expect(hud.position == (p == n ? (n == .topLeft ? .topRight : .topLeft) : n))
+          for width in [768.0, 1024.0, 1440.0] {
+            let rect = CGRect(x: 0, y: 0, width: width, height: 900)
+            promptView.present(prompt, in: rect, topInset: 110)
+            notificationView.present(hud, in: rect, topInset: 110, avoiding: promptView.frame)
+            #expect(!promptView.isHidden && !notificationView.isHidden)
+            #expect(!promptView.frame.intersects(notificationView.frame))
+            #expect(!notificationView.frame.intersects(CoverLayout(frame: rect).button))
+            #expect(
+              notificationView.hitTest(
+                NSPoint(x: notificationView.frame.midX, y: notificationView.frame.midY)) == nil)
+          }
+        }
+      }
+    }
+    notificationView.present(nil, in: .zero)
+    #expect(notificationView.isHidden && notificationView.frame == .zero)
+  }
+}
+
+extension PromptTests {
+  @Test func visibleBannerLifecycle() throws {
+    let nodes = [
+      PromptNode(role: "AXWindow"),
+      PromptNode(role: "AXGroup", parent: 0, subrole: "AXNotificationCenterBanner"),
+      PromptNode(role: "AXStaticText", parent: 1, label: "Mail"),
+      PromptNode(role: "AXStaticText", parent: 1, label: "Title"),
+      PromptNode(role: "AXStaticText", parent: 1, label: "OTP 123456"),
+      PromptNode(role: "AXStaticText", parent: 1, label: "关闭"),
+      PromptNode(role: "AXGroup", parent: 0, subrole: "AXNotificationCenterAlert", label: "WeChat"),
+      PromptNode(role: "AXStaticText", parent: 6, label: "Private"),
+      PromptNode(role: "AXStaticText", parent: 6, label: "Options"),
+    ]
+    let cards = NotificationBanners.parse(nodes, knownApps: ["mail", "wechat"])
+    #expect(cards.map(\.app) == ["Mail", "WeChat"])
+    #expect(cards.first?.summary == "OTP [REDACTED]" && cards.last?.title == "Private")
+    let unknown = NotificationBanners.parse(nodes, knownApps: [])
+    #expect(unknown.allSatisfy { $0.app == nil })
+    var fallback = Array(nodes.prefix(6))
+    fallback[1].subrole = ""
+    #expect(NotificationBanners.parse(fallback, knownApps: ["mail"]) == Array(cards.prefix(1)))
+    var session = NotificationSession()
+    session.ingest(cards + cards, now: 1, mode: .preview)
+    session.ingest(cards, now: 2, mode: .preview)
+    #expect(session.items(now: 4).map(\.age_seconds) == [3, 3])
+    session.ingest([], now: 5, mode: .preview)
+    session.ingest(cards, now: 6, mode: .preview)
+    #expect(session.items(now: 7).map(\.age_seconds) == [1, 1, 6, 6])
+    session.update(visible: true, mode: .count)
+    session.update(visible: true, mode: .preview)
+    #expect(
+      session.items(now: 8).allSatisfy { $0.app == nil && $0.title == nil && $0.summary == nil })
+    for i in 1...51 {
+      session.ingest(
+        [SystemNotificationItem(app: "Mail", title: String(i), summary: nil)], now: Double(i + 10),
+        mode: .preview)
+    }
+    let recent = session.items(now: 62)
+    #expect(recent.count == 50 && recent.first?.title == "51" && recent.last?.title == "2")
+    #expect(session.total == 55)
+    var reply = Reply(mode: .active)
+    reply.setNotifications(recent, total: session.total)
+    #expect(reply.system_notification_count == 55 && reply.system_notifications?.count == 50)
+    session.update(visible: false, mode: .preview)
+    #expect(session.total == 0)
+    #expect(session.items(now: 65).isEmpty)
+    session.ingest(cards, now: 66, mode: .count)
+    #expect(session.items(now: 66).count == 2)
+  }
+
+  private func write(_ value: String, to file: URL) throws {
+    try FileManager.default.createDirectory(
+      at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data(value.utf8).write(to: file)
+  }
+
+  @Test func claudeWaitingOnlyForLiveProcesses() throws {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: home) }
+    let scanner = AgentWaitingScanner(home: home)
+    let dir = home.appendingPathComponent(".claude/sessions")
+    let waiting = #"{"status":"waiting","sessionId":"valid","pid":\#(getpid())}"#
+    try write(waiting, to: dir.appendingPathComponent("a.json"))
+    try write(
+      waiting.replacingOccurrences(of: "waiting", with: "running"),
+      to: dir.appendingPathComponent("b.json"))
+    try write(
+      #"{"status":"waiting","pid":0,"sessionId":"invalid"}"#,
+      to: dir.appendingPathComponent("c.json"))
+    try write(
+      String(repeating: " ", count: 65537) + waiting, to: dir.appendingPathComponent("big.json"))
+    let results = scanner.scan()
+    #expect(results.map(\.id) == ["claude:valid"])
+    #expect(results.first?.app == "Claude Code" && results.first?.kind == "agent_waiting")
+    #expect(scanner.scan(active: { false }).isEmpty)
+  }
+
+  @Test func codexPendingCallsAndTailLimits() throws {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: home) }
+    let scanner = AgentWaitingScanner(home: home)
+    let date = Date()
+    let day = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+    let today = String(format: "%04d/%02d/%02d", day.year!, day.month!, day.day!)
+    let file = home.appendingPathComponent(".codex/sessions/\(today)/rollout-live.jsonl")
+    let call =
+      #"{"type":"response_item","payload":{"type":"function_call","name":"request_user_input","arguments":"{\"questions\":[{\"question\":\"OTP 123456\"}]}","call_id":"q"}}"#
+    let output =
+      #"{"type":"response_item","payload":{"type":"function_call_output","call_id":"q"}}"#
+    let padding = String(repeating: "X", count: 132000)
+    try write(padding + "\n" + call, to: file)
+    let results = scanner.scan(now: date)
+    #expect(results.map(\.id) == ["codex:rollout-live"])
+    #expect(results.first?.summary == "OTP [REDACTED]")
+    for end in [
+      output, padding, #"{"type":"event_msg","payload":{"type":"task_complete"}}"#,
+      #"{"type":"event_msg","payload":{"type":"turn_aborted"}}"#,
+    ] {
+      try write(call + "\n" + end, to: file)
+      #expect(scanner.scan(now: date).isEmpty)
+    }
+    let previous = home.appendingPathComponent(".codex/sessions/2020/01/02/rollout-old.jsonl")
+    let custom =
+      #"{"type":"response_item","payload":{"type":"custom_tool_call","name":"request_user_input_async","input":{"question":"Which?"},"call_id":"q"}}"#
+    try write(custom, to: previous)
+    #expect(scanner.scan(now: date).first?.summary == "Which?")
+    try FileManager.default.setAttributes(
+      [.modificationDate: date.addingTimeInterval(-1801)], ofItemAtPath: previous.path)
+    #expect(scanner.scan(now: date).isEmpty)
+    try write(
+      custom + "\n"
+        + output.replacingOccurrences(of: "function_call_output", with: "custom_tool_call_output"),
+      to: file)
+    #expect(scanner.scan(now: date).isEmpty)
+  }
+
+  @Test(arguments: [false, true]) func antigravityTopLevelAndToolIndex(wal: Bool) throws {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: home) }
+    let base = home.appendingPathComponent(".gemini/antigravity")
+    let scanner = AgentWaitingScanner(home: home)
+    try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+    let file = base.appendingPathComponent("conversation_summaries.db")
+    var db: OpaquePointer?
+    try #require(sqlite3_open(file.path, &db) == SQLITE_OK)
+    defer { sqlite3_close(db) }
+    let sql = """
+      PRAGMA journal_mode=\(wal ? "WAL" : "DELETE");
+      CREATE TABLE conversation_summaries(conversation_id TEXT, parent_conversation_id TEXT,
+          nesting_depth INTEGER,killed INTEGER,not_fully_idle INTEGER,status TEXT);
+      INSERT INTO conversation_summaries VALUES
+        ('a','',0,0,0,'CASCADE_RUN_STATUS_RUNNING'),('child','a',1,0,1,''),
+        ('dead','',0,1,1,''),('idle','',0,0,0,'');
+      """
+    try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
+    let start =
+      #"{"type":"PLANNER_RESPONSE","tool_calls":[{"name":"check"},{"name":"ask_question","args":{"question":"Continue?"}}]}"#
+    let generic = #"\#n{"type":"GENERIC"}"#
+    func log(_ id: String) -> URL {
+      base.appendingPathComponent("brain/\(id)/.system_generated/logs/transcript.jsonl")
+    }
+    for id in ["a", "child", "dead", "idle"] { try write(start + generic, to: log(id)) }
+    if !wal {
+      try #require(sqlite3_exec(db, "BEGIN EXCLUSIVE", nil, nil, nil) == SQLITE_OK)
+      #expect(scanner.scan().map(\.id) == ["antigravity:a"])
+      try #require(sqlite3_exec(db, "ROLLBACK", nil, nil, nil) == SQLITE_OK)
+    }
+    let before = try Data(contentsOf: file)
+    let results = scanner.scan()
+    #expect(results.map(\.id) == ["antigravity:a"])
+    #expect(results.first?.summary == "Continue?")
+    for terminal in ["GENERIC", "USER_INPUT", "ERROR_MESSAGE", "PLANNER_RESPONSE"] {
+      try write(start + generic + "\n" + #"{"type":"\#(terminal)"}"#, to: log("a"))
+      #expect(scanner.scan().isEmpty)
+    }
+    #expect(try Data(contentsOf: file) == before)
+  }
+}
+
+extension PromptTests {
+  @Test func notificationFileAndDefaultsPersistence() throws {
+    let suite = "dev.agentcurtain.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+    defer {
+      defaults.removePersistentDomain(forName: suite)
+      try? FileManager.default.removeItem(at: home)
+    }
+    let file = home.appendingPathComponent("config.json")
+    let store = FileConfig(file: file, defaults: defaults)
+    var config = CurtainConfig()
+    config.notification_hud_mode = .preview
+    config.notification_hud_position = .bottomLeft
+    try store.save(config)
+    #expect(try FileConfig(file: file, defaults: nil).load() == config)
+    #expect(defaults.string(forKey: "notification_hud_mode") == "preview")
+    #expect(defaults.string(forKey: "notification_hud_position") == "bottom-left")
+    defaults.set("apps", forKey: "notification_hud_mode")
+    defaults.set("top-center", forKey: "notification_hud_position")
+    let loaded = try store.load()
+    #expect(loaded.notification_hud_mode == .apps && loaded.notification_hud_position == .topCenter)
+    #expect(loaded.prompt_hud_mode == .redacted && loaded.prompt_hud_position == .topRight)
   }
 }

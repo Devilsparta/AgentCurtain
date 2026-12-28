@@ -8,6 +8,7 @@ private final class ExitButton: NSButton {
 private final class Surface: NSView {
   private let exit = ExitButton()
   let hud = PromptHUDView(frame: .zero)
+  let notificationHUD = SystemNotificationHUDView(frame: .zero)
   private let capsule = NSVisualEffectView()
   private let layout: CoverLayout
   private(set) var revealed = false
@@ -40,6 +41,7 @@ private final class Surface: NSView {
     exit.contentTintColor = .white
     capsule.addSubview(exit)
     addSubview(hud)
+    addSubview(notificationHUD)
     addSubview(capsule)
     addTrackingArea(
       NSTrackingArea(
@@ -232,12 +234,17 @@ final class Displays: CurtainDisplaying {
     }
   }
 
-  func updateSurface(paused: Bool, hud: PromptHUD?, preview: Bool) {
+  func updateSurface(
+    paused: Bool, hud: PromptHUD?, notifications: SystemNotificationHUD?, preview: Bool
+  ) {
     for window in windows {
       window.artwork?.pauseForLid(paused)
       if let surface = window.surface {
         let inset = max(window.screen?.safeAreaInsets.top ?? 0, preview ? 110 : 0)
         surface.hud.present(paused ? nil : hud, in: surface.bounds, topInset: inset)
+        surface.notificationHUD.present(
+          paused ? nil : notifications, in: surface.bounds, topInset: inset,
+          avoiding: surface.hud.isHidden ? nil : surface.hud.frame)
       }
     }
   }

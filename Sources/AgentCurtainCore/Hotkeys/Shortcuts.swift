@@ -8,6 +8,8 @@ public struct CurtainConfig: Codable, Equatable {
   public var prompt_hud_mode = PromptHUDMode.redacted
   public var prompt_hud_style = PromptHUDStyle.pill
   public var prompt_hud_position = PromptHUDPosition.topRight
+  public var notification_hud_mode = NotificationHUDMode.count
+  public var notification_hud_position = PromptHUDPosition.topLeft
   public var closed_lid_mode = ClosedLidMode.off
   public internal(set) var keep_awake_while_active: Bool
   public internal(set) var motion_speed: MotionSpeed
@@ -50,6 +52,11 @@ public struct CurtainConfig: Codable, Equatable {
       try values.decodeIfPresent(PromptHUDStyle.self, forKey: .prompt_hud_style) ?? .pill
     prompt_hud_position =
       try values.decodeIfPresent(PromptHUDPosition.self, forKey: .prompt_hud_position) ?? .topRight
+    notification_hud_mode =
+      try values.decodeIfPresent(NotificationHUDMode.self, forKey: .notification_hud_mode) ?? .count
+    notification_hud_position =
+      try values.decodeIfPresent(PromptHUDPosition.self, forKey: .notification_hud_position)
+      ?? .topLeft
     closed_lid_mode =
       try values.decodeIfPresent(ClosedLidMode.self, forKey: .closed_lid_mode) ?? .off
   }
@@ -87,14 +94,23 @@ public protocol ConfigStore {
   func save(_ value: CurtainConfig) throws
 }
 public struct FileConfig: ConfigStore {
-  private let file = FileManager.default.homeDirectoryForCurrentUser
-    .appendingPathComponent(".config/agent-curtain/config.json")
-  public init() {}
+  private let file: URL
+  private let defaults: UserDefaults?
+  public init() {
+    self.init(
+      file: FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".config/agent-curtain/config.json"),
+      defaults: UserDefaults(suiteName: "dev.agentcurtain.app"))
+  }
+  init(file: URL, defaults: UserDefaults?) {
+    self.file = file
+    self.defaults = defaults
+  }
   public func load() throws -> CurtainConfig {
     var value =
       try FileManager.default.fileExists(atPath: file.path)
       ? decode(CurtainConfig.self, Data(contentsOf: file)).validated() : CurtainConfig()
-    if let defaults = UserDefaults(suiteName: "dev.agentcurtain.app") {
+    if let defaults {
       value.prompt_hud_mode =
         defaults.string(forKey: "prompt_hud_mode").flatMap(PromptHUDMode.init(rawValue:))
         ?? value.prompt_hud_mode
@@ -104,6 +120,14 @@ public struct FileConfig: ConfigStore {
       value.prompt_hud_position =
         defaults.string(forKey: "prompt_hud_position").flatMap(PromptHUDPosition.init(rawValue:))
         ?? value.prompt_hud_position
+      value.notification_hud_mode =
+        defaults.string(forKey: "notification_hud_mode").flatMap(
+          NotificationHUDMode.init(argument:))
+        ?? value.notification_hud_mode
+      value.notification_hud_position =
+        defaults.string(forKey: "notification_hud_position").flatMap(
+          PromptHUDPosition.init(rawValue:))
+        ?? value.notification_hud_position
       value.closed_lid_mode =
         defaults.string(forKey: "closed_lid_mode").flatMap(ClosedLidMode.init(rawValue:))
         ?? value.closed_lid_mode
@@ -115,10 +139,12 @@ public struct FileConfig: ConfigStore {
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
       attributes: [.posixPermissions: 0o700])
     try encode(value.validated(), pretty: true).write(to: file, options: .atomic)
-    if let defaults = UserDefaults(suiteName: "dev.agentcurtain.app") {
+    if let defaults {
       defaults.set(value.prompt_hud_mode.rawValue, forKey: "prompt_hud_mode")
       defaults.set(value.prompt_hud_style.rawValue, forKey: "prompt_hud_style")
       defaults.set(value.prompt_hud_position.rawValue, forKey: "prompt_hud_position")
+      defaults.set(value.notification_hud_mode.rawValue, forKey: "notification_hud_mode")
+      defaults.set(value.notification_hud_position.rawValue, forKey: "notification_hud_position")
       defaults.set(value.closed_lid_mode.rawValue, forKey: "closed_lid_mode")
     }
   }

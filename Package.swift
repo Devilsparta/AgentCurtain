@@ -13,7 +13,7 @@ let package = Package(
     targets: [
         .target(name: "LidCore"),
         .executableTarget(name: "ClamshellHelper", dependencies: ["LidCore"]),
-        .target(name: "AgentCurtainCore", dependencies: ["LidCore"]),
+        .target(name: "AgentCurtainCore", dependencies: ["LidCore"], linkerSettings: [.linkedLibrary("sqlite3")]),
         .executableTarget(name: "agent-curtain", dependencies: ["AgentCurtainCore"]),
         .target(name: "CurtainArt", dependencies: ["AgentCurtainCore"]),
         .executableTarget(name: "AgentCurtainApp", dependencies: ["AgentCurtainCore", "CurtainArt", "LidCore"]),

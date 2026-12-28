@@ -3,12 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 cli=./dist/bin/agent-curtain
 "$cli" --help
-[[ $("$cli" --version) == 0.5.0 ]]
+[[ $("$cli" --version) == 0.5.1 ]]
+"$cli" notifications --json | jq -e '.ok and (.data | has("notification_hud_mode") and has("notification_hud_position") and has("system_notification_count") and has("system_notifications"))'
 "$cli" prompt-hud --json | jq -e '.ok and (.data | has("blocking_prompt_oldest_seconds") and has("blocking_prompts") and has("prompt_hud_mode"))'
 "$cli" power lid --json | jq -e '.ok and (.data | has("closed_lid_remaining_minutes") and has("clamshell_gpu_paused"))'
 test -x dist/AgentCurtain.app/Contents/Helpers/agent-curtain-clamshell-helper
 "$cli" status --json | jq -e '
-  .ok and .command == "status" and .version == "0.5.0" and
+  .ok and .command == "status" and .version == "0.5.1" and
   (.data | .hotkey_hijacked == false and
     (.lock_pending | type == "boolean") and (.security | contains("Control-Command-Q")) and
     (.theme | test("^(aurelia|yunagi|kyoto|solaris|aurora|cyber|minimal|random)$")) and
