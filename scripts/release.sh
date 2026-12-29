@@ -77,7 +77,7 @@ fi
 export -n APPLE_SIGNING_IDENTITY CODESIGN_IDENTITY APPLE_NOTARY_KEY_PATH APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER_ID NOTARY_KEYCHAIN_PROFILE
 developer=${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null || true)}
 testing=Platforms/MacOSX.platform/Developer/Library/Frameworks/Testing.framework
-if [[ ! -d $developer/$testing ]] || ! xcrun --find notarytool >/dev/null 2>&1; then
+if [[ $developer != *.app/Contents/Developer || ! -d $developer/$testing ]] || ! xcrun --find notarytool >/dev/null 2>&1; then
   developer=/Applications/Xcode.app/Contents/Developer
 fi
 export DEVELOPER_DIR=$developer
@@ -155,8 +155,8 @@ trap 'rm -rf "$tmp"' EXIT
 echo "Testing with warnings as errors..."
 swift test -Xswiftc -warnings-as-errors 2>&1 | awk '
   /warning:/ { warnings++ }
-  /Executed [0-9]+ tests?[,]? with|Test run with [0-9]+ tests? passed/ { summary=$0 }
-  END { if (summary) print summary; if (warnings) exit 1 }
+  /Executed [0-9]+ tests?[,]? with|Test run with [0-9]+ tests?.* passed/ { summary=$0 }
+  END { if (summary) print summary; if (warnings) { print warnings " warnings"; exit 1 } }
 ' || fail "Tests failed or emitted warnings. Run swift test -Xswiftc -warnings-as-errors for details."
 echo "Building and signing with Hardened Runtime..."
 export RELEASE_REQUIRE_DEVELOPER_ID=1
