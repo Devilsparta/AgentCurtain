@@ -1,13 +1,20 @@
 #!/bin/bash
+set +x
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -s) = Darwin && $(uname -m) = arm64 ]] || { echo "Build on an Apple Silicon Mac" >&2; exit 1; }
+source scripts/release-signing.sh
+identity=${APPLE_SIGNING_IDENTITY:-${CODESIGN_IDENTITY:-}}
+unset APPLE_SIGNING_IDENTITY CODESIGN_IDENTITY
+if [[ "${RELEASE_REQUIRE_DEVELOPER_ID:-0}" == 1 ]]; then
+  require_identity "$identity"
+fi
 # Avoid embedding local debug paths or rewriting signed Mach-O link-edit data.
 swift build -c release -Xswiftc -warnings-as-errors -debug-info-format none
 products=$(swift build -c release --show-bin-path)
 app=dist/AgentCurtain.app
 version=$(awk -F'"' '/^public let version = / {print $2}' Sources/AgentCurtainCore/Models/CLI.swift)
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 mkdir -p dist/bin
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
@@ -42,15 +49,21 @@ cat >"$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
-sign=(--force --sign - --timestamp=none)
-if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
-  sign=(--force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --timestamp)
-fi
-codesign "${sign[@]}" "$helper"
-codesign "${sign[@]}" dist/bin/agent-curtain
+sign_binary() {
+  if [[ -n "$identity" && "$identity" != - ]]; then
+    sign_release "$identity" "$1" --options runtime
+  else
+    codesign --force --sign - --timestamp=none "$1"
+  fi
+}
+sign_binary "$helper"
+sign_binary dist/bin/agent-curtain
 cp -p dist/bin/agent-curtain "$app/Contents/MacOS/agent-curtain"
-codesign "${sign[@]}" "$app"
+sign_binary "$app"
 for item in "$helper" "$app" dist/bin/agent-curtain "$app/Contents/MacOS/agent-curtain"; do
   codesign --verify --deep --strict --verbose=2 "$item"
+  if [[ "${RELEASE_REQUIRE_DEVELOPER_ID:-0}" == 1 ]]; then
+    verify_release "$item"
+  fi
 done
-[[ $(readlink dist/bin/curtain) == agent-curtain ]]
+[[ $(readlink dist/bin/curtain) == agent-curtain ]] || exit 1

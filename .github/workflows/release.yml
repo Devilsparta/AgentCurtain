@@ -3,51 +3,153 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Optional tag to confirm (select the same tag as the workflow ref)
+        type: string
+        required: false
+
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
+
 jobs:
-  publish:
+  build-and-test:
     runs-on: macos-15
-    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Verify release ref and version
+        id: meta
+        env:
+          REQUESTED_TAG: ${{ inputs.tag_name }}
+        run: |
+          set -euo pipefail
+          version=$(awk -F'"' '/^public let version = / {print $2}' Sources/AgentCurtainCore/Models/CLI.swift)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == "v$version" ]] || exit 1
+          [[ -z "$REQUESTED_TAG" || "$REQUESTED_TAG" == "$GITHUB_REF_NAME" ]] || exit 1
+          [[ "$(git rev-parse "refs/tags/v$version^{commit}")" == "$GITHUB_SHA" ]] || exit 1
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: swift test -Xswiftc -warnings-as-errors
       - run: ./scripts/build-all.sh
       - run: ./scripts/smoke.sh
-      - name: Verify the tag and prepare archives
+      - name: Check the assembled bundle version
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          version=$(plutil -extract CFBundleShortVersionString raw dist/AgentCurtain.app/Contents/Info.plist)
-          tag="v$version"
-          [[ "$GITHUB_REF_TYPE" != tag || "$GITHUB_REF_NAME" == "$tag" ]]
-          [[ "$(git rev-parse "refs/tags/$tag^{commit}")" == "$GITHUB_SHA" ]]
-          ./scripts/package-release.sh "$version"
-          echo "TAG=$tag" >> "$GITHUB_ENV"
-      - name: Publish verified assets
+          [[ "$(plutil -extract CFBundleShortVersionString raw dist/AgentCurtain.app/Contents/Info.plist)" == "$VERSION" ]] || exit 1
+
+  sign-and-notarize:
+    needs: build-and-test
+    runs-on: macos-15
+    environment: release
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.build-and-test.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Prepare ephemeral signing credentials
+        env:
+          APPLE_DEVELOPER_ID_P12_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}
+          APPLE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_NOTARY_API_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_API_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: ./scripts/ci-signing.sh setup
+      - name: Build and verify Developer ID signatures
+        env:
+          RELEASE_REQUIRE_DEVELOPER_ID: '1'
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: ./scripts/build-all.sh
+      - name: Notarize app and disk image, then verify checksums
+        env:
+          RELEASE_REQUIRE_DEVELOPER_ID: '1'
+          NOTARIZE_RELEASE: '1'
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: ./scripts/package-release.sh "$VERSION"
+      - name: Remove signing material before artifact transfer
+        if: always()
+        run: ./scripts/ci-signing.sh cleanup
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ env.VERSION }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          path: |
+            dist/release/AgentCurtain-${{ env.VERSION }}-macos-arm64.dmg
+            dist/release/AgentCurtain-${{ env.VERSION }}-macos-arm64.tar.gz
+            dist/release/AgentCurtain-${{ env.VERSION }}-macos-arm64.zip
+            dist/release/SHA256SUMS.txt
+
+  publish:
+    needs: [build-and-test, sign-and-notarize]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build-and-test.outputs.version }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: docs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ env.VERSION }}
+          path: ${{ runner.temp }}/release
+      - name: Verify assets, publish once and verify public downloads
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          files=(dist/release/*.dmg dist/release/*.tar.gz dist/release/*.zip dist/release/SHA256SUMS.txt)
-          # A rerun must never replace published downloads and invalidate their documented hashes.
-          created=false
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release"
+          name="AgentCurtain-${VERSION}-macos-arm64"
+          assets=("$name.dmg" "$name.tar.gz" "$name.zip")
+          files=("${assets[@]}" SHA256SUMS.txt)
+          verify_files() (
+            cd "$1"
+            shopt -s nullglob dotglob
+            entries=(*)
+            [[ ${#entries[@]} == ${#files[@]} ]] || exit 1
+            for f in "${files[@]}"; do
+              [[ -f "$f" && -s "$f" && ! -L "$f" ]] || exit 1
+            done
+            # Check every manifest entry against the allowlist before parsing any paths.
+            shasum -a 256 "${assets[@]}" | cmp - SHA256SUMS.txt
+            shasum -a 256 -c SHA256SUMS.txt
+          )
+          verify_files .
+          [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" == "$GITHUB_SHA" ]] || exit 1
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" "${files[@]}" --verify-tag --title "AgentCurtain $TAG" \
-              --notes-file "docs/RELEASE-${TAG#v}.md"
-            created=true
+            notes=(--generate-notes)
+            file="$GITHUB_WORKSPACE/docs/RELEASE-$VERSION.md"
+            if [[ -s "$file" && ! -L "$file" ]]; then notes=(--notes-file "$file"); fi
+            gh release create "$TAG" "${files[@]}" --verify-tag --title "AgentCurtain $TAG" "${notes[@]}"
           fi
-          gh release view "$TAG" --json assets,isDraft | jq -e '
-            .isDraft == false and (.assets | length == 4 and all(.size > 0))'
+          gh release view "$TAG" --json assets,isDraft | jq -e --argjson count "${#files[@]}" '
+            .isDraft == false and (.assets | length == $count and all(.size > 0))'
           check=$(mktemp -d)
+          trap 'rm -rf "$check"' EXIT
           gh release download "$TAG" --dir "$check"
-          if [[ "$created" == true ]]; then
-            cmp dist/release/SHA256SUMS.txt "$check/SHA256SUMS.txt"
-          fi
-          for file in "${files[@]}"; do
-            test -s "$check/$(basename "$file")"
-          done
-          (cd "$check" && shasum -a 256 -c SHA256SUMS.txt)
+          cmp SHA256SUMS.txt "$check/SHA256SUMS.txt"
+          verify_files "$check"

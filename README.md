@@ -209,6 +209,8 @@ Place `--json` before the child separator. Every command supports an envelope co
 | `status` / `doctor` | Read-only state or checks and next steps. No permission prompts |
 | `hotkey status` / `enable` / `restore` | Inspect, enable or release the app's own shortcuts |
 | `exec [--curtain] [--keep-curtain] -- COMMAND ...` | Check the session before running a command. Plain passthrough replaces the process and checks only on entry |
+| `prompt-hud [mode MODE\|style STYLE\|position POSITION]` | Inspect the prompt HUD or change its privacy mode, style or position |
+| `power lid [off\|curtain\|always\|1h\|2h\|4h]` | Check or set the closed-lid keep-awake policy |
 
 With `exec --json`, child stdout is routed to stderr so stdout contains just the envelope. Check the child exit code even when `ok` is true.
 

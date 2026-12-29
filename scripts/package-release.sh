@@ -1,16 +1,35 @@
 #!/bin/bash
+set +x
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=${1:?Pass a version such as 0.5.0}
+root=$PWD
+source scripts/release-signing.sh
+version=${1:?Pass a release version}
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 [[ "$version" == "$(plutil -extract CFBundleShortVersionString raw dist/AgentCurtain.app/Contents/Info.plist)" ]] || { echo "Version mismatch" >&2; exit 1; }
 name="AgentCurtain-$version-macos-arm64"
+identity=${APPLE_SIGNING_IDENTITY:-${CODESIGN_IDENTITY:-}}
+unset APPLE_SIGNING_IDENTITY CODESIGN_IDENTITY
+strict=${RELEASE_REQUIRE_DEVELOPER_ID:-0}
+if [[ "${NOTARIZE_RELEASE:-0}" == 1 ]]; then strict=1; fi
+if [[ "$strict" == 1 ]]; then
+  require_identity "$identity"
+  for item in dist/AgentCurtain.app/Contents/Helpers/agent-curtain-clamshell-helper \
+              dist/bin/agent-curtain dist/AgentCurtain.app/Contents/MacOS/agent-curtain dist/AgentCurtain.app; do
+    verify_release "$item"
+  done
+fi
+rm -rf dist/release
+if [[ "${NOTARIZE_RELEASE:-0}" == 1 ]]; then
+  ./scripts/notarize-release.sh notarize-app dist/AgentCurtain.app
+fi
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 target="$stage/$name"
 mkdir -p "$target/bin" "$target/docs/assets" dist/release
 cp -p dist/bin/agent-curtain "$target/bin/"
 ln -s agent-curtain "$target/bin/curtain"
-ditto --norsrc --noextattr dist/AgentCurtain.app "$target/AgentCurtain.app"
+ditto dist/AgentCurtain.app "$target/AgentCurtain.app"
 cp LICENSE README.md README.zh-CN.md "$target/"
 cp -R skills "$target/"
 cp docs/USER_GUIDE*.md "$target/docs/"
@@ -32,9 +51,13 @@ out="$PWD/dist/release"
     if [[ "$attempt" == 3 ]]; then exit 1; fi
     sleep 2
   done
-  if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
-    codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$name.dmg"
+  if [[ -n "$identity" && "$identity" != - ]]; then
+    sign_release "$identity" "$name.dmg"
     codesign --verify --strict "$name.dmg"
+  fi
+  if [[ "$strict" == 1 ]]; then verify_release "$name.dmg"; fi
+  if [[ "${NOTARIZE_RELEASE:-0}" == 1 ]]; then
+    "$root/scripts/notarize-release.sh" notarize-dmg "$name.dmg"
   fi
   shasum -a 256 "$name.dmg" "$name.tar.gz" "$name.zip" > SHA256SUMS.txt
   mv "$name.dmg" "$name.tar.gz" "$name.zip" SHA256SUMS.txt "$out/"

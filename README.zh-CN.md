@@ -209,6 +209,8 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 | `status` / `doctor` | 只读状态或诊断建议，不请求权限 |
 | `hotkey status` / `enable` / `restore` | 查看、启用或释放应用自身快捷键 |
 | `exec [--curtain] [--keep-curtain] -- COMMAND ...` | 启动前检查会话。普通直通直接替换进程，仅在启动时检查 |
+| `prompt-hud [mode MODE\|style STYLE\|position POSITION]` | 查看提示浮窗状态，或设置隐私模式、样式和位置 |
+| `power lid [off\|curtain\|always\|1h\|2h\|4h]` | 查看或设置合盖防休眠策略 |
 
 使用 `exec --json` 时，子进程标准输出会转到标准错误，标准输出只保留一份 JSON。即使 `ok` 为真也应检查子进程退出码。
 
