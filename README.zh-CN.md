@@ -1,22 +1,23 @@
 # AgentCurtain
 
-[English](README.md) · **[📖 保姆级使用指南（5 分钟上手）](docs/USER_GUIDE.zh-CN.md)** · [下载 v0.5.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.5.0) · macOS 14 及以上版本 · Apple Silicon · MIT
+[![Latest Release](https://img.shields.io/github/v/release/Devilsparta/AgentCurtain?display_name=tag)](https://github.com/Devilsparta/AgentCurtain/releases/latest)
+
+[English](README.md) · **[📖 保姆级使用指南（5 分钟上手）](docs/USER_GUIDE.zh-CN.md)** · [下载最新版](https://github.com/Devilsparta/AgentCurtain/releases/latest) · macOS 14 及以上版本 · Apple Silicon · MIT
 
 AgentCurtain 是面向所有 macOS AI 桌面智能体的独立开源隐私幕布。按 **⌃⌘L**，六套原生 Metal 3D 场景为桌面遮挡视线，支持最高 120 fps、限时防休眠、原生 `⌘Tab` / `⌥⌘Esc` 封锁、焦点守护与退出时锁屏。后台工具仍可通过辅助功能或浏览器接口操作目标应用。
 
 https://github.com/user-attachments/assets/06eb8b37-b905-439d-9f11-ae3db4bcf26f
 
-> **客观安全边界（v0.5.0）。** 全封锁隐私幕布开启期间，能防住屏幕偷窥、鼠标乱点/拖拽、普通键盘输入、**⌘Q**、**⌘Tab** 切应用/切桌面、**⌥⌘Esc** 强退绕过与后台应用抢夺焦点；按 **Esc**、**⌃⌘L** 或右下角按钮试图关幕布时，会先触发 macOS 原生真锁屏（0 帧漏桌面）。与原生真锁屏的客观差距在于：为了让无障碍（AX）、浏览器 CDP、单窗口捕获与 CLI/MCP 智能体继续运行，底层 macOS 用户会话保持未锁定状态（注：依赖全屏像素截图 + 全局坐标点击的模式按设计会截到幕布本身），因此不防御 USB/HID 外设硬件注入或物理拆机篡改。**⌃⌘Q** 仍随时可直接触发系统锁屏。AgentCurtain 不索取凭据、不修改系统认证设置，也不安装全局键盘钩子。
+> **客观安全边界。** 全封锁隐私幕布开启期间，能防住屏幕偷窥、鼠标乱点/拖拽、普通键盘输入、**⌘Q**、**⌘Tab** 切应用/切桌面、**⌥⌘Esc** 强退绕过与后台应用抢夺焦点；按 **Esc**、**⌃⌘L** 或右下角按钮试图关幕布时，会先触发 macOS 原生真锁屏（0 帧漏桌面）。与原生真锁屏的客观差距在于：为了让无障碍（AX）、浏览器 CDP、单窗口捕获与 CLI/MCP 智能体继续运行，底层 macOS 用户会话保持未锁定状态（注：依赖全屏像素截图 + 全局坐标点击的模式按设计会截到幕布本身），因此不防御 USB/HID 外设硬件注入或物理拆机篡改。**⌃⌘Q** 仍随时可直接触发系统锁屏。AgentCurtain 不索取凭据、不修改系统认证设置，也不安装全局键盘钩子。
 
 **第一次用？** 跟着[图文指南](docs/USER_GUIDE.zh-CN.md#install)安装，再从菜单栏选「预览 4 秒」。预览结束直接回到桌面。
 
-## v0.5.1 预览版 · 两个独立提醒栏
+## v0.5.1 · 双独立提醒栏（阻塞弹窗 + 系统通知）
 
-琥珀色阻塞提醒默认在右上角，天蓝色系统通知默认在左上角。两个菜单可分别设置隐私级别和位置。若空间冲突，系统通知会自动避让。两个提醒栏均不可点击。
+- **右上角 · 琥珀色阻塞提醒**显示待处理的弹窗数量和最久等待时间，计时文字随界面语言切换。幕布开启期间，AgentCurtain 会检查可见控件，并限量读取 Claude Code、Codex 和 Antigravity 的本地会话数据。
+- **左上角 · 蓝色系统通知栏**最多在内存中保留最近 50 条通知，退出幕布即清空。即使全屏演示模式隐藏了通知横幅，AgentCurtain 也能尝试统计静默送达的通知，并与辅助功能（AX）检测到的可见横幅匹配去重。检测可能漏记，全屏输入限制和演示保护始终生效。
 
-幕布显示期间，AgentCurtain 会检查可见控件，并限量读取 Claude Code、Codex 和 Antigravity 的本地会话数据。系统通知通过辅助功能轮询可见横幅，短暂显示或未提供完整辅助功能信息的通知可能漏检。仅在内存中保留最近 50 条通知，关闭幕布后立即清空。
-
-两个提醒栏默认只显示数量。`apps` 模式会显示应用名，`preview` 模式会显示脱敏摘要，命令行状态也遵循相同设置。脱敏可能遗漏隐私信息，共享屏幕时建议只显示数量。
+两个提醒栏都只读，位置和隐私级别可分别设置。位置冲突时，通知栏自动避让。默认只显示数量（`count`），也可显示应用名（`apps`）或脱敏摘要（`preview`）。命令行状态沿用相同设置。脱敏可能遗漏隐私信息，共享屏幕时建议保留 `count`。
 
 ```bash
 agent-curtain prompt-hud mode apps
@@ -66,9 +67,11 @@ brew install --cask devilsparta/tap/agent-curtain
 
 **手动安装（DMG）**
 
-升级时先退出旧版菜单栏应用。下载 `AgentCurtain-0.5.0-macos-arm64.dmg`，对照 [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.5.0/SHA256SUMS.txt) 核对 SHA-256。
+升级前请先退出旧版菜单栏应用。从[最新发行版](https://github.com/Devilsparta/AgentCurtain/releases/latest)下载 `AgentCurtain-*-macos-arm64.dmg`，对照 [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/latest/download/SHA256SUMS.txt) 核对 SHA-256。ZIP 和 tar.gz 各有对应的校验条目。
 
-也可下载 ZIP 或 tar.gz 并校验对应条目。把 `AgentCurtain.app` 复制到“应用程序”后打开。菜单栏图标提供 4 秒预览、快捷键开关、诊断与退出。v0.5.0 发行包使用 Developer ID 签名，未经 Apple 公证。若系统阻止打开，请先[核对下载文件并查看提示](docs/USER_GUIDE.zh-CN.md#first-open)。
+v0.5.1 及后续官方发行包均已通过 Developer ID（`AK9547694P`）签名与 Apple 官方公证（已装订票据）。
+
+将 `AgentCurtain.app` 复制到「应用程序」后打开。若 macOS 显示警告，请参阅[首次打开时的排查步骤](docs/USER_GUIDE.zh-CN.md#first-open)。菜单栏图标提供 4 秒预览、快捷键开关、诊断与退出。
 
 发行包包含 `bin/agent-curtain` 和短别名软链 `bin/curtain`。便携使用时请保留同级的应用。如果只复制了应用，可使用内置 CLI。
 
@@ -210,12 +213,13 @@ Antigravity、Claude Code、Codex 和 Gemini CLI 均可通过 Shell 使用相同
 | `hotkey status` / `enable` / `restore` | 查看、启用或释放应用自身快捷键 |
 | `exec [--curtain] [--keep-curtain] -- COMMAND ...` | 启动前检查会话。普通直通直接替换进程，仅在启动时检查 |
 | `prompt-hud [mode MODE\|style STYLE\|position POSITION]` | 查看提示浮窗状态，或设置隐私模式、样式和位置 |
+| `notifications [mode MODE\|position POSITION]` | 查看系统通知栏状态，或设置隐私模式和位置 |
 | `power lid [off\|curtain\|always\|1h\|2h\|4h]` | 查看或设置合盖防休眠策略 |
 
 使用 `exec --json` 时，子进程标准输出会转到标准错误，标准输出只保留一份 JSON。即使 `ok` 为真也应检查子进程退出码。
 
 ```json
-{"version":"0.5.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.5.1","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## 配置与限制
@@ -235,9 +239,9 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test -Xswiftc -warnings-as-errors
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.5.0
+./scripts/package-release.sh 0.5.1
 ```
 
 单元测试用协议替身模拟窗口、会话、权限、快捷键、配置、电源断言、锁屏请求和子进程。套接字测试使用私有临时目录。冒烟测试仅运行只读查询，不启动真实幕布、注册快捷键或锁屏。
 
-为构建和打包脚本设置 `APPLE_SIGNING_IDENTITY` 可使用 Developer ID 证书签名。公证需另行完成。macOS 15 工作流检查推送与拉取请求，根据版本标签发布三种格式的安装包和 SHA-256 校验清单。
+正式版在本机运行 `./scripts/release.sh <version>`，完成 Developer ID 签名、Apple 公证、票据装订和发布。GitHub Actions 的 [release.yml](.github/workflows/release.yml) 仅作手动备用（`workflow_dispatch`），推送标签不会触发发布。

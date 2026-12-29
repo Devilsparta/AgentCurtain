@@ -1,22 +1,23 @@
 # AgentCurtain
 
-[简体中文](README.zh-CN.md) · **[📖 User Guide (5-Minute Quick Start)](docs/USER_GUIDE.md)** · [Download v0.5.0](https://github.com/Devilsparta/AgentCurtain/releases/tag/v0.5.0) · macOS 14+ · Apple Silicon · MIT
+[![Latest Release](https://img.shields.io/github/v/release/Devilsparta/AgentCurtain?display_name=tag)](https://github.com/Devilsparta/AgentCurtain/releases/latest)
+
+[简体中文](README.zh-CN.md) · **[📖 User Guide (5-Minute Quick Start)](docs/USER_GUIDE.md)** · [Download Latest](https://github.com/Devilsparta/AgentCurtain/releases/latest) · macOS 14+ · Apple Silicon · MIT
 
 AgentCurtain is an independent, open-source privacy curtain for macOS AI computer-use agents. Press **⌃⌘L** to cover your displays while tools work through Accessibility or browser APIs. Choose from six native Metal scenes, up to 120 fps, timed sleep prevention, native `⌘Tab` / `⌥⌘Esc` lockdown, focus protection and Lock-on-Exit.
 
 https://github.com/user-attachments/assets/9a07ac83-cae5-44e8-a87f-ff73c0c93d20
 
-> **Honest security boundary (v0.5.0).** While the full curtain is active, it blocks shoulder surfing, stray clicks/drags, plain keyboard input, **⌘Q**, **⌘Tab** app/Space switching, **⌥⌘Esc** Force Quit bypasses and background focus theft—and local exit (**Esc**, **⌃⌘L**, or the corner button) triggers native macOS lock first with zero desktop flash. To keep Accessibility (AX), browser CDP, single-window capture and CLI/MCP agents running, the underlying macOS user session stays unlocked (whole-screen screenshot + global coordinate click modes see the curtain by design), so it does not defend against USB/HID hardware injection or physical tampering. **⌃⌘Q** triggers native macOS lock directly at any time. AgentCurtain never asks for credentials, changes authentication settings or installs a global keyboard hook.
+> **Honest security boundary.** While the full curtain is active, it blocks shoulder surfing, stray clicks/drags, plain keyboard input, **⌘Q**, **⌘Tab** app/Space switching, **⌥⌘Esc** Force Quit bypasses and background focus theft—and local exit (**Esc**, **⌃⌘L**, or the corner button) triggers native macOS lock first with zero desktop flash. To keep Accessibility (AX), browser CDP, single-window capture and CLI/MCP agents running, the underlying macOS user session stays unlocked (whole-screen screenshot + global coordinate click modes see the curtain by design), so it does not defend against USB/HID hardware injection or physical tampering. **⌃⌘Q** triggers native macOS lock directly at any time. AgentCurtain never asks for credentials, changes authentication settings or installs a global keyboard hook.
 
 **New here?** Follow the [installation guide](docs/USER_GUIDE.md#install), then choose **Preview for 4 seconds** in the menu bar. The preview returns you directly to your desktop.
 
-## v0.5.1 preview · Two separate alerts
+## New in v0.5.1 · Dual independent HUDs
 
-The amber prompt alert defaults to the top right. The blue notification count defaults to the top left. Each menu has its own privacy and position settings. If both alerts need the same space, the notification moves. Neither accepts clicks.
+- **Top right · Blocking prompts.** The amber alert shows the number of pending prompts and how long the oldest has waited, with the timer in your language. While the curtain is active, AgentCurtain checks visible controls and reads limited local session data for Claude Code, Codex and Antigravity.
+- **Top left · System notifications.** The blue bar keeps up to 50 recent notifications in memory and clears them when the curtain closes. AgentCurtain can count deliveries silenced by full-screen presentation mode and match them to visible Accessibility (AX) banners to avoid double counting. Detection is best effort. Full-screen input and presentation restrictions stay in place.
 
-While the curtain is active, AgentCurtain checks visible controls and reads bounded local session data for Claude Code, Codex and Antigravity. It polls visible Notification Center banners through Accessibility. Brief banners or apps with incomplete Accessibility data can be missed. It keeps up to 50 recent notifications in memory and clears them when the curtain closes.
-
-Both alerts default to counts only. Use `apps` to include app names or `preview` for sanitized text. These choices also affect CLI status. Redaction can miss private details, so keep counts only on shared screens.
+Both HUDs are read-only. Set each position and privacy level independently. The notification bar moves automatically if the two overlap. Choose counts only (`count`, the default), app names (`apps`) or sanitized text (`preview`). CLI status follows the same settings. Redaction can miss private details, so keep `count` on shared screens.
 
 ```bash
 agent-curtain prompt-hud mode apps
@@ -66,9 +67,11 @@ brew install --cask devilsparta/tap/agent-curtain
 
 **Manual installation (DMG)**
 
-Quit any older menu bar instance before upgrading. Verify `AgentCurtain-0.5.0-macos-arm64.dmg` against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/download/v0.5.0/SHA256SUMS.txt).
+Quit any older menu bar instance before upgrading. Download `AgentCurtain-*-macos-arm64.dmg` from the [latest release](https://github.com/Devilsparta/AgentCurtain/releases/latest) and verify it against [SHA256SUMS.txt](https://github.com/Devilsparta/AgentCurtain/releases/latest/download/SHA256SUMS.txt). ZIP and tar.gz downloads have separate entries.
 
-ZIP and tar.gz downloads have separate entries. Copy `AgentCurtain.app` to Applications and open it. The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit. The v0.5.0 release is Developer ID signed and has not been notarized. If macOS blocks the app, [check the download and read the warning](docs/USER_GUIDE.md#first-open).
+Official releases (v0.5.1+) are signed with Developer ID Application (`AK9547694P`) and notarized by Apple (with stapled tickets).
+
+Copy `AgentCurtain.app` to Applications and open it. If macOS displays a warning, see [first-open troubleshooting](docs/USER_GUIDE.md#first-open). The menu bar icon offers a four-second preview, a shortcut switch, diagnostics and Quit.
 
 The package includes `bin/agent-curtain` and its symlink `bin/curtain`. Keep the app beside `bin` when using the portable layout. If you copied only the app, use the embedded CLI.
 
@@ -210,12 +213,13 @@ Place `--json` before the child separator. Every command supports an envelope co
 | `hotkey status` / `enable` / `restore` | Inspect, enable or release the app's own shortcuts |
 | `exec [--curtain] [--keep-curtain] -- COMMAND ...` | Check the session before running a command. Plain passthrough replaces the process and checks only on entry |
 | `prompt-hud [mode MODE\|style STYLE\|position POSITION]` | Inspect the prompt HUD or change its privacy mode, style or position |
+| `notifications [mode MODE\|position POSITION]` | Inspect the system notification bar or change its privacy mode or position |
 | `power lid [off\|curtain\|always\|1h\|2h\|4h]` | Check or set the closed-lid keep-awake policy |
 
 With `exec --json`, child stdout is routed to stderr so stdout contains just the envelope. Check the child exit code even when `ok` is true.
 
 ```json
-{"version":"0.5.0","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
+{"version":"0.5.1","ok":true,"command":"exec","data":{"exit_code":0,"curtain_visible":false,"curtain_locked":false}}
 ```
 
 ## Configuration and limits
@@ -235,9 +239,9 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test -Xswiftc -warnings-as-errors
 ./scripts/build-all.sh
 ./scripts/smoke.sh
-./scripts/package-release.sh 0.5.0
+./scripts/package-release.sh 0.5.1
 ```
 
 Tests use protocol doubles for windows, session state, permissions, shortcuts, configuration, power assertions, lock requests and child commands. Socket tests use a private temporary directory. Smoke checks use read-only commands. These checks do not exercise live windows, hotkeys or locking.
 
-Set `APPLE_SIGNING_IDENTITY` for both scripts to use a Developer ID identity. Notarization is separate. The macOS 15 workflows test pushes and pull requests, then publish tagged releases with three packages and SHA-256 checksums.
+Run `./scripts/release.sh <version>` locally to sign with Developer ID, notarize with Apple, staple the tickets and publish the release. The GitHub Actions [release.yml](.github/workflows/release.yml) workflow is a manual fallback (`workflow_dispatch`) and does not run on tag pushes.
